@@ -1,0 +1,31 @@
+# Satır sonlarını herkes için LF yap (Windows/Mac farkı çakışma çıkarmasın)
+* text=auto eol=lf
+
+# Windows'a özgü script'ler CRLF kalsın
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# İkili (binary) asset'ler: diff/merge denenmesin
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.bmp binary
+*.tga binary
+*.psd binary
+*.ase binary
+*.aseprite binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.glb binary
+*.res binary
+*.scn binary
+*.dll binary
+*.exe binary
+*.pck binary
+*.zip binary
