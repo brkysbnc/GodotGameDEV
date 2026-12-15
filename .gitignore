@@ -21,5 +21,28 @@ mono_crash.*.json
 
 # Export outputs
 *.exe
-# Uncomment if your project does not version PCK files as runtime dependencies.
-# *.pck
+*.pck
+
+# Local tools, build products and demo captures
+/.tools/
+bin/
+obj/
+/graphify-out/
+/*.gif
+/*.png
+progress.json
+
+# Restore separately licensed art with Kurulum.ps1. Keep Godot import settings.
+/Game/art/Knight.png
+/Game/art/Attack.png
+/Game/art/Death.png
+/Game/art/Hurt.png
+/Game/art/Idle.png
+/Game/art/Walk.png
+/Game/art/Action_Bar.png
+/Game/art/Player_Health_Bar.png
+/Game/art/Health_Bar_Fill.png
+/Game/art/MrPixel.ttf
+/Game/art/atlas/*.png
+/Game/art/smith/BLACKSMITH.png
+/Game/art/smith/weapon_*.png

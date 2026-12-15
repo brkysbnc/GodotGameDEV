@@ -1,0 +1,165 @@
+using Godot;
+using System;
+
+public partial class Duel
+{
+    bool tour;
+    int step;
+    void Tour()
+    {
+        if(clock<.6f+step*.23f) return;
+        void KeyTap(Key key) => _Input(new InputEventKey { Keycode=key,Pressed=true });
+        void Snap(string name)
+        {
+            if(DisplayServer.GetName()!="headless") Capture(".tools/"+name);
+        }
+        switch(step)
+        {
+            case 0:
+                if(!AudioServer.IsBusMute(0)) throw new InvalidOperationException("Audible startup");
+                KeyTap(Key.F10);
+                if(AudioServer.IsBusMute(0)) throw new InvalidOperationException("F10 unmute failed");
+                KeyTap(Key.F10);
+                if(!AudioServer.IsBusMute(0)) throw new InvalidOperationException("F10 mute failed");
+                GD.Print("Muted startup and F10 passed");
+                Snap("town04"); KeyTap(Key.B); break;
+            case 1: Snap("shop04"); KeyTap(Key.Down); KeyTap(Key.Enter); break;
+            case 2: KeyTap(Key.Escape); KeyTap(Key.I); break;
+            case 3: Snap("gear04"); KeyTap(Key.Escape); KeyTap(Key.M); break;
+            case 4: Snap("map04"); KeyTap(Key.Right); KeyTap(Key.Enter); break;
+            case 5: Snap("boss04"); KeyTap(Key.Key2); break;
+            case 6:
+                if(b.Phase==Phase.Choose) KeyTap(Key.Key2);
+                if(b.Phase==Phase.Combo && b.Time>=b.Target) CombatInput(false,false);
+                if(b.Phase==Phase.Enemy && b.Move==Move.Miss && b.Time>=b.Impact-.05f) CombatInput(true,false);
+                if(!Ended) return;
+                if(!b.Boss || b.Hero.Equipped!=Sword.Moon || b.Hero.Gold<=5 || b.Hits!=4 || b.Round<3)
+                    throw new InvalidOperationException("Purchase / travel / skill failed");
+                GD.Print($"Boss cleared in {b.Round} rounds with {b.Parries} parries");
+                break;
+            case 7:
+                if(!Ended || b.Time<.8f) return;
+                Snap("reward04");
+                KeyTap(Key.R); KeyTap(Key.I); KeyTap(Key.Down); KeyTap(Key.Enter);
+                break;
+            case 8:
+                Snap("relic04");
+                if(b.Hero.Equipped!=Sword.Ember) throw new InvalidOperationException("Boss reward failed");
+                KeyTap(Key.Escape); KeyTap(Key.M); KeyTap(Key.Enter); KeyTap(Key.Space);
+                break;
+            case 9:
+                if(b.Time<b.Target) return;
+                CombatInput(false,true);
+                break;
+            case 10:
+                if(b.Time<.48f) return;
+                Snap("strike04");
+                KeyTap(Key.Escape);
+                break;
+            case 11:
+                if(page!=Page.Town || savePath!=null) throw new InvalidOperationException("Return failed");
+                KeyTap(Key.M); KeyTap(Key.Right); KeyTap(Key.Enter);
+                if(page!=Page.Map) throw new InvalidOperationException("Cleared vault reopened");
+                KeyTap(Key.Left); KeyTap(Key.Enter);
+                break;
+            case 12:
+                if(b.Phase==Phase.Choose) KeyTap(Key.Space);
+                if(!Ended) return;
+                if(b.Hp!=0 || b.Hero.Equipped!=Sword.Ember || b.Hero.Owned.Length!=3)
+                    throw new InvalidOperationException("Loss did not preserve equipment");
+                KeyTap(Key.R);
+                break;
+            case 13:
+                if(page!=Page.Town) throw new InvalidOperationException("Defeat return failed");
+                GD.Print("Town, smith, four hits, boss reward, relic, defeat and return passed");
+                KeyTap(Key.M); KeyTap(Key.Left);
+                break;
+            case 14:
+                Snap("tower-map"); KeyTap(Key.Enter);
+                if(page!=Page.Gate) throw new InvalidOperationException("Missing tower introduction");
+                break;
+            case 15: Snap("nera"); KeyTap(Key.Enter); break;
+            case 16: Snap("tower"); KeyTap(Key.Space); break;
+            case 17:
+                if(b.Phase==Phase.Choose) KeyTap(Key.Space);
+                if(b.Phase==Phase.Charge && b.Time>=b.Target) CombatInput(false,true);
+                if(b.Phase==Phase.Enemy && b.Round==1 && b.Impact-b.Time is >.18f and <=.225f) Snap("bolt");
+                if(b.Phase==Phase.Enemy && b.Move==Move.Miss && b.Time>=b.Impact-.05f) CombatInput(true,false);
+                if(!Ended || b.Time<1) return;
+                if(!b.Recruited || !b.Hero.MageJoined) throw new InvalidOperationException("Rescue failed");
+                Snap("joined"); KeyTap(Key.R);
+                break;
+            case 18: KeyTap(Key.M); KeyTap(Key.Enter); break;
+            case 19:
+                if(b.Time<.25f) return;
+                Snap("knight-turn");
+                if(b.Casting || !yard.Mage.Visible || yard.Hero.Position.Z<=yard.Mage.Position.Z)
+                    throw new InvalidOperationException("Missing knight lead");
+                KeyTap(Key.Space);
+                break;
+            case 20:
+                if(b.Phase==Phase.Charge && b.Time>=b.Target) CombatInput(false,true);
+                if(b.Phase!=Phase.Choose || b.Time<.25f) return;
+                Snap("party");
+                if(!b.Casting || b.Round!=1 || yard.Mage.Position.Z<=yard.Hero.Position.Z)
+                    throw new InvalidOperationException("Missing mage lead");
+                KeyTap(Key.Key2);
+                break;
+            case 21:
+                if(b.Phase==Phase.Combo && b.Time>=b.Target) CombatInput(false,false);
+                if(b.Phase!=Phase.Strike || b.Time<.59f) return;
+                Snap("cast");
+                if(b.MageRage!=16 || b.EnemyHp==b.EnemyMax) throw new InvalidOperationException("Spell failed");
+                break;
+            case 22:
+                if(b.Phase==Phase.Choose) KeyTap(Key.Space);
+                if(b.Phase==Phase.Charge && b.Time>.3f) CombatInput(false,true);
+                if(b.Phase!=Phase.Enemy || !b.MageTarget || b.Time<b.Impact-.05f) return;
+                Snap("defend-nera");
+                CombatInput(true,false);
+                break;
+            case 23:
+                if(b.Phase!=Phase.Recover || b.Time<.1f) return;
+                Snap("nera-parry");
+                if(b.Round!=2 || b.Parries!=1 || b.MageHp!=b.MageMaxHp || b.Hp==b.Hero.MaxHp)
+                    throw new InvalidOperationException("Party defense failed");
+                b.Hp=1;
+                break;
+            case 24:
+                if(b.Phase==Phase.Choose && b.Hp==0)
+                {
+                    if(!b.Casting || yard.Mage.Position.Z<=yard.Hero.Position.Z)
+                        throw new InvalidOperationException("Nera should lead after knight falls");
+                    break;
+                }
+                if(b.Phase==Phase.Choose) KeyTap(Key.Space);
+                if(b.Phase==Phase.Charge && b.Time>.3f) CombatInput(false,true);
+                return;
+            case 25:
+                if(b.Time<.2f) return;
+                Snap("nera-alone");
+                b.EnemyHp=1;
+                KeyTap(Key.Space);
+                break;
+            case 26:
+                if(b.Phase==Phase.Charge && b.Time>=b.Target) CombatInput(false,true);
+                if(!Ended || b.Time<.8f) return;
+                if(!b.Won || b.Hp!=0 || b.GoldEarned==0 || draft==null)
+                    throw new InvalidOperationException("Missing Nera victory");
+                Snap("nera-win");
+                KeyTap(Key.R);
+                GD.Print("Tower, recruitment, automatic turns, knight hit, Nera parry and solo victory passed");
+                break;
+            default:
+                // Capture both facings at the same idle frame on the temporary hero.
+                int pose=step-27;
+                if(pose>0) Snap($"facing-{(Sword)((pose-1)/2)}-{((pose-1)%2==0?"right":"left")}");
+                if(pose==icons.Length*2) { GetTree().Quit(); return; }
+                b.Hero.Equipped=(Sword)(pose/2);
+                town.Walk(pose%2==0?1:-1,0,0);
+                weaponView.Sync(b,true,32,0,icons[pose/2]);
+                break;
+        }
+        step++;
+    }
+}

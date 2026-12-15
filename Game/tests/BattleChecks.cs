@@ -1,0 +1,244 @@
+using System;
+using System.IO;
+using System.Linq;
+
+public static class BattleChecks
+{
+    static void Check(bool pass, string reason)
+    {
+        if (!pass) throw new Exception(reason);
+    }
+
+    static void Attack(Battle b, bool chain=false)
+    {
+        b.Select(chain ? Move.Chain : Move.Heavy);
+        if (chain)
+            for(int i=0;i<b.Beats;i++) { b.Tick(b.Pace); b.Input(false,false); }
+        else { b.Tick(b.Target); b.Input(false,true); }
+        b.Tick(.55f);
+        b.Tick(.8f);
+    }
+
+    public static void Run()
+    {
+        var b = new Battle();
+        int events=0;
+        b.Hit += _ => events++;
+        b.Select(Move.Fury);
+        Check(b.Phase==Phase.Choose,"Empty rage");
+        Attack(b);
+        Check(b.EnemyHp==Battle.MaxEnemy-36 && events==1 && b.Phase==Phase.Enemy,"Charge");
+        b.Tick(b.Impact-.06f);
+        b.Input(true,false);
+        b.Tick(.1f);
+        Check(b.Hp==100 && b.EnemyHp==Battle.MaxEnemy-54 && events==2,"Parry");
+        b.Tick(1.1f);
+        Attack(b,true);
+        Check(b.EnemyHp==Battle.MaxEnemy-99 && b.Swing.Hold>.4f,"Combo and delayed attack");
+        b.Tick(b.Impact-.19f);
+        b.Input(false,false);
+        b.Tick(.22f);
+        Check(b.Move==Move.Dodge && b.Hp==100,"Dodge");
+        b.Tick(1.1f);
+        Attack(b);
+        b.Tick(b.Impact-.2f);
+        b.Input(true,false);
+        b.Tick(.15f);
+        b.Input(true,false);
+        b.Tick(.2f);
+        Check(b.Hp<100 && b.Rage==100 && b.Continues,"Early parry lockout");
+        int hp=b.Hp;
+        b.Tick(.32f);
+        b.Tick(b.Impact-.08f);
+        b.Input(true,false);
+        b.Tick(.12f);
+        b.Tick(.32f);
+        b.Tick(b.Impact+.11f);
+        Check(b.Hp<hp && events==8 && !b.Continues,"Separate defense per hit");
+        b.Tick(1.1f);
+        b.Select(Move.Fury);
+        b.Tick(1.4f);
+        Check(b.Rage==0 && b.Swing.Feint,"Fury and feint");
+        b.Tick(b.Impact-.4f);
+        b.Input(true,false);
+        Check(b.Move==Move.Miss && events==9,"Feint cannot be parried");
+        b.Tick(.55f);
+        Check(b.Hp<hp && events==10,"Real strike after feint");
+        var four=new Battle { Round=5 };
+        int strikes=0;
+        four.Hit += _=>strikes++;
+        Attack(four);
+        for(int i=0;i<4;i++)
+        {
+            four.Tick(four.Impact-.05f);
+            four.Input(i%2==0,false);
+            four.Tick(.1f);
+            four.Tick(i==3 ? 1.1f : .32f);
+        }
+        Check(four.Hp==100 && strikes==5 && four.Round==6,"Four defended hits");
+        var win=new Battle {Round=3, EnemyHp=37};
+        Attack(win);
+        win.Tick(win.Impact-.05f);
+        win.Input(true,false);
+        win.Tick(.1f);
+        win.Tick(1.1f);
+        Check(win.Phase==Phase.End && win.EnemyHp==0,"Lethal parry stops combo");
+        var hero=win.Hero;
+        win.Tick(5);
+        Check(hero.Level==2 && hero.Xp==20 && hero.Points==3 && win.LevelUp,"First level and XP carry");
+        Check(win.Rank=="S" && hero.Gold==59 && hero.Loot.Sum()==1 && hero.Loot[(int)win.Drop]==1,"Single S reward");
+        Check(hero.Spend(Stat.Strength) && hero.Spend(Stat.Vitality) && hero.Spend(Stat.Mastery)
+            && !hero.Spend(Stat.Luck) && hero.Points==0,"Three stat points");
+        Check(hero.AttackDamage(100,false,false)==103 && hero.AttackDamage(100,true,false)==105
+            && hero.AttackDamage(100,true,true)==158 && new Battle(hero).Hp==108,"Stat effects");
+        var capped=new Progress {Level=25, Stats=new[]{0,0,25,0,40}};
+        Check(capped.Incoming(100)==50 && !capped.Spend(Stat.Endurance) && !capped.Spend(Stat.Luck),"Caps");
+        var loss=new Battle(hero) {Round=5, Hp=1};
+        Attack(loss);
+        loss.Tick(loss.Impact+.1f);
+        loss.Tick(1.1f);
+        Check(loss.Phase==Phase.End && loss.Hp==0,"Lethal hit stops combo");
+        Check(hero.Level==2 && hero.Gold==59 && hero.Xp==20 && hero.Loot.Sum()==1
+            && hero.Stats.SequenceEqual(new[]{1,1,0,1,0}),"No loss on defeat");
+        var shopper=new Progress {Gold=54};
+        Check(!shopper.Buy(Sword.Steel) && !shopper.Equip(Sword.Steel) && !shopper.Buy(Sword.Ember),"Locked equipment");
+        shopper.Gold=200;
+        Check(shopper.Buy(Sword.Steel) && !shopper.Buy(Sword.Steel) && shopper.Gold==145 && shopper.Equip(Sword.Steel),"One purchase");
+        var steel=new Battle(shopper);
+        Attack(steel,true);
+        Check(steel.Hits==2 && shopper.AttackDamage(18,true,false)==24,"Steel combo / passive");
+        Check(shopper.Buy(Sword.Moon) && shopper.Equip(Sword.Moon) && shopper.Gold==0,"Exact price");
+        var moon=new Battle(shopper,Encounter.Vault);
+        Attack(moon,true);
+        Check(moon.Hits==4 && moon.Rage==36 && moon.Swing.Feint && moon.EnemyMax==440,"Moon combo / boss");
+        moon.Hp=1;
+        moon.Tick(moon.Impact+.11f);
+        moon.Tick(1.1f);
+        Check(moon.Phase==Phase.End && shopper.Gold==0 && !shopper.Equip(Sword.Ember) && shopper.Owned.Length==3,"No reward or loss on defeat");
+        Check(win.Reward==Sword.Bone && hero.Equip(Sword.Bone),"First cemetery reward");
+        var bone=new Battle(hero) {Hp=100};
+        Attack(bone);
+        bone.Tick(bone.Impact-.04f);
+        bone.Input(true,false);
+        bone.Tick(.05f);
+        Check(bone.Hp==104,"Bone passive");
+        var boss=new Battle(shopper,Encounter.Vault) {EnemyHp=1};
+        Attack(boss);
+        Check(boss.Reward==Sword.Ember && shopper.Equip(Sword.Ember),"Guaranteed relic");
+        var fire=new Battle(shopper,Encounter.Vault) {EnemyHp=1};
+        Attack(fire);
+        Check(fire.Damage==66 && fire.Reward==null && shopper.Owned.Length==4,"Fire bonus and no duplicate unlock");
+        foreach(var sword in Enum.GetValues<Sword>())
+        {
+            var equipped=new Progress {Level=2, Stats=new[]{3,0,0,0,0}, Equipped=sword};
+            var trial=new Battle(equipped);
+            Attack(trial);
+            Check(trial.Damage==equipped.PerfectHeavy,"Damage preview for "+sword);
+        }
+        var crossing=new Battle(null,Encounter.Vault) { EnemyHp=266 };
+        Attack(crossing);
+        Check(!crossing.Enraged && crossing.Swing.Feint,"First phase");
+        crossing.Tick(crossing.Impact-.04f);
+        crossing.Input(true,false);
+        crossing.Tick(.05f);
+        Check(crossing.Enraged && !crossing.Continues,"Threshold parry cannot extend a series");
+        crossing.Tick(1.1f);
+        Attack(crossing);
+        Check(crossing.Round==2 && crossing.Continues && crossing.Swing.Hold>.4f,"New boss series");
+        var late=new Battle(null,Encounter.Vault) {EnemyHp=200};
+        Attack(late);
+        late.Tick(late.Impact+.1f);
+        late.Tick(.32f);
+        Check(late.Phase==Phase.Enemy && late.Swing.Feint && !late.Continues,"Second hit feint");
+        var rescue=new Progress();
+        Check(!rescue.TowerOpen && !new Battle(rescue).HasMage,"No early recruitment");
+        rescue.Unlock(Sword.Bone);
+        Check(rescue.TowerOpen,"Tower opens");
+        var attempt=new Battle(rescue,Encounter.Tower) { Hp=1 };
+        Attack(attempt);
+        attempt.Tick(attempt.Impact+.1f);
+        attempt.Tick(1.1f);
+        Check(attempt.Hp==0 && !rescue.MageJoined,"No rescue on loss");
+        var rescueWin=new Battle(rescue,Encounter.Tower) { EnemyHp=1 };
+        Attack(rescueWin);
+        Check(rescueWin.Recruited && rescue.MageJoined && rescueWin.Reward==null,"First rescue");
+        var repeat=new Battle(rescue,Encounter.Tower) { EnemyHp=1 };
+        Attack(repeat);
+        Check(!repeat.Recruited && rescue.Owned.Length==2,"No duplicate mage");
+        var party=new Battle(rescue) { Hp=60 };
+        Check(party.HasMage && !party.Casting && !rescueWin.HasMage,"Party joins next battle");
+        Attack(party);
+        Check(party.Casting && party.Phase==Phase.Choose && party.Beats==2 && party.Round==1,"Knight then Nera");
+        Check(party.KnightRage==16 && party.Rage==0,"Separate rage");
+        Attack(party,true);
+        Check(party.Hp==78 && party.MageRage==16 && party.Phase==Phase.Enemy && !party.MageTarget,"Heal then enemy");
+        party.Tick(party.Impact+.1f);
+        party.Tick(1.1f);
+        Check(party.Turn==Fighter.Knight && party.Round==2 && party.Hp==57 && party.MageHp==party.MageMaxHp,"Knight targeted");
+        Attack(party);
+        Attack(party);
+        Check(party.MageTarget && party.Phase==Phase.Enemy,"Enemy targets Nera");
+        party.Tick(party.Impact+.1f);
+        party.Tick(1.1f);
+        Check(party.MageHp==party.MageMaxHp-26 && party.Hp==57 && party.Round==3,"Independent health");
+        var lastMage=new Battle(rescue) { Hp=1 };
+        Attack(lastMage);
+        Attack(lastMage);
+        lastMage.Tick(lastMage.Impact+.1f);
+        lastMage.Tick(1.1f);
+        Check(lastMage.Hp==0 && lastMage.Casting && lastMage.Phase==Phase.Choose,"Knight down, mage continues");
+        lastMage.MageHp=10;
+        Attack(lastMage,true);
+        Check(lastMage.MageHp==28 && lastMage.Hp==0 && lastMage.MageTarget,"Living mage self-heals");
+        int gold=rescue.Gold;
+        lastMage.EnemyHp=1;
+        lastMage.Tick(lastMage.Impact);
+        lastMage.Input(true,false);
+        lastMage.Tick(.01f);
+        lastMage.Tick(1.1f);
+        lastMage.Tick(2);
+        Check(lastMage.Won && lastMage.GoldEarned>0 && rescue.Gold==gold+lastMage.GoldEarned,"Mage parry wins once");
+        var lastKnight=new Battle(rescue) { Round=2, MageHp=1 };
+        Attack(lastKnight);
+        Attack(lastKnight);
+        lastKnight.Tick(lastKnight.Impact+.1f);
+        lastKnight.Tick(1.1f);
+        Check(lastKnight.MageHp==0 && lastKnight.Turn==Fighter.Knight,"Nera down");
+        lastKnight.Hp=1;
+        Attack(lastKnight);
+        Check(lastKnight.Phase==Phase.Enemy && !lastKnight.MageTarget,"Skip fallen Nera");
+        gold=rescue.Gold;
+        lastKnight.Tick(lastKnight.Impact+.1f);
+        lastKnight.Tick(1.1f);
+        Check(lastKnight.Phase==Phase.End && !lastKnight.Won && rescue.Gold==gold,"Party wiped");
+        string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+        try
+        {
+            Check(SaveGame.Load(path).Level==1,"Fresh start");
+            File.WriteAllText(path,"""{"Level":5,"Xp":160,"Gold":447,"Stats":[0,0,0,9,0],"Loot":[4,4,0,0]}""");
+            var old=SaveGame.Load(path);
+            Check(old.Weapon==Gear.Get(Sword.Oath) && old.Gold==447 && old.Stats[3]==9 && old.Loot.Sum()==8,"Legacy save");
+            SaveGame.Store(path,rescue);
+            Check(new Battle(SaveGame.Load(path)).HasMage,"Saved party");
+            SaveGame.Store(path,shopper);
+            var restored=SaveGame.Load(path);
+            Check(restored.Equipped==Sword.Ember && restored.Owned.SequenceEqual(shopper.Owned),"Equipped sword persists");
+            restored.Equipped= (Sword)999;
+            SaveGame.Store(path,restored);
+            try { SaveGame.Load(path); throw new Exception("Invalid sword accepted"); }
+            catch(InvalidDataException) {}
+            SaveGame.Store(path,hero);
+            hero.Award(45);
+            hero.Award(45);
+            SaveGame.Store(path,hero);
+            var loaded=SaveGame.Load(path);
+            Check(loaded.Level==3 && loaded.Points==3 && loaded.Xp==110 && loaded.NextXp==225
+                && loaded.Gold==149 && loaded.Stats.SequenceEqual(hero.Stats) && loaded.Loot.SequenceEqual(hero.Loot),"Saved progression");
+            loaded.Stats[0]=99;
+            SaveGame.Store(path,loaded);
+            try { SaveGame.Load(path); throw new Exception("Overspent save accepted"); }
+            catch(InvalidDataException) {}
+        }
+        finally { File.Delete(path); }
+    }
+}
