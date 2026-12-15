@@ -5,7 +5,10 @@ public partial class Graveyard : Node3D
 {
     public ShaderMaterial Armor {get;private set;}
     public Camera3D Camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Size = 8, Position = new(0,3.4f,11), RotationDegrees = new(-11,0,0) };
-    public Sprite3D Hero = Fighter(.069f,false), Foe = Fighter(.025f,true);
+    public Sprite3D Hero = Fighter(.069f,false);
+    public readonly Sprite3D[] Rivals={Fighter(.025f,true),Fighter(.025f,true),Fighter(.025f,true)};
+    public Sprite3D Foe {get;private set;}
+    public void FocusFoe(int index) => Foe=Rivals[index];
     readonly Node3D cemetery=new(), vault=new(), tower=new();
     public readonly Sprite3D Mage=Fighter(.0405f,false);
     readonly Random random = new(14);
@@ -54,7 +57,13 @@ public partial class Graveyard : Node3D
                 cemetery.AddChild(new OmniLight3D { Position=p,LightColor=new("ff8935"),LightEnergy=1.65f,OmniRange=2.1f });
             }
         }
-        AddChild(Hero); AddChild(Foe);
+        AddChild(Hero);
+        FocusFoe(0);
+        foreach(var rival in Rivals)
+        {
+            AddChild(rival);
+            rival.Visible=rival==Foe;
+        }
         Mage.Offset=new(0,42);
         Mage.Visible=false;
         AddChild(Mage);
@@ -77,14 +86,14 @@ void fragment() {
 }" } };
         Armor=(ShaderMaterial)Hero.MaterialOverride;
         Armor.SetShaderParameter("sheet", Hero.Texture);
-        foreach(var fighter in new[]{Hero,Foe,Mage})
+        foreach(var fighter in new[]{Hero,Foe,Rivals[1],Rivals[2],Mage})
             fighter.AddChild(new MeshInstance3D { Position=new(0,.008f,0), Scale=new(1,1,.51f),
                 Mesh=new CylinderMesh {TopRadius=.89f,BottomRadius=.89f,Height=.009f},
                 MaterialOverride=new StandardMaterial3D { AlbedoColor=new("080912"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded } });
     }
     public void SetRoom(Encounter location)
     {
-        cemetery.Visible=location==Encounter.Cemetery;
+        cemetery.Visible=location is Encounter.Cemetery or Encounter.Patrol or Encounter.Raid;
         vault.Visible=location==Encounter.Vault;
         tower.Visible=location==Encounter.Tower;
         if(tower.Visible && tower.GetChildCount()==0) BuildTower();

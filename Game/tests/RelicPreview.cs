@@ -19,6 +19,7 @@ public partial class RelicPreview : Node2D
     int frame;
     Vector2 hand;
     const float Cycle=4.2f, SwingStart=2.28f, Contact=2.51f;
+    bool skill;
     bool Swinging => !classic && time>=SwingStart && time<Contact;
     Vector2 Cell(Vector2 pixel) => camera.UnprojectPosition(actor.Position)
         +(pixel-new Vector2(71.5f,62.5f))*ScalePx;
@@ -167,10 +168,19 @@ public partial class RelicPreview : Node2D
         equipped=battle.Hero.Equipped==Sword.Ember?null:icon;
         bool heavy=!inTown && !battle.Casting && battle.Phase==Phase.Strike && battle.Move==Move.Heavy;
         bool charging=!inTown && !battle.Casting && battle.Phase==Phase.Charge;
-        Visible=inTown || heavy || charging || sprite is >=32 and <=37 or >=160 and <=171;
+        skill=!inTown && battle.Hp>0 && !battle.Casting && !battle.MageTarget && (
+            battle.Phase==Phase.Strike && battle.Move!=Move.Heavy && battle.Time is >=.24f and <.96f ||
+            battle.Phase==Phase.Recover && battle.Move==Move.Parry && battle.Time<(battle.Continues?.29f:.55f) ||
+            battle.Phase==Phase.Enemy && battle.Attempt==Move.Parry && battle.AttemptAge<.41f);
+        Visible=skill || inTown || heavy || charging || sprite is >=32 and <=37 or >=160 and <=171;
         actor.Layers=1;
         actor.MaterialOverride=Visible?masked:original;
         if(!Visible) return;
+        if(skill)
+        {
+            SkillPose(battle);
+            return;
+        }
         time=sprite>=160?1+(sprite-160)/24f:elapsed%1;
         if(charging) time=Math.Min(2.24f,1.5f+battle.Time);
         if(heavy)
@@ -224,7 +234,7 @@ public partial class RelicPreview : Node2D
         }
         DrawSetTransform(hand,angle,new Vector2(px,left?-px:px));
         DrawTexture(blade,new Vector2(-6.5f,-7.5f));
-        if(frame>=48 && frame<=62)
+        if(skill || frame>=48 && frame<=62)
         {
             // Keep the fingers in front of the grip through the lift, swing and landing.
             DrawRect(new Rect2(-2.5f,-2.5f,5,5),new Color("15121f"));
@@ -256,8 +266,8 @@ public partial class RelicPreview : Node2D
             DrawRect(new Rect2(0,i*5,1280,5),new Color("0c091c",.8f-i*.025f));
             DrawRect(new Rect2(0,715-i*5,1280,5),new Color("0c091c",.96f-i*.03f));
         }
-        if(!classic && equipped==null && time>SwingStart && time<Contact+FireLife) DrawWake();
-        if(Swinging) DrawSwingBody();
+        if(skill || !classic && equipped==null && time>SwingStart && time<Contact+FireLife) DrawWake();
+        if(skill || Swinging) DrawSwingBody();
         if(!classic) DrawBlade();
         if(Town!=null) return;
         Label("KARA YEMİN",28,16,Paper);

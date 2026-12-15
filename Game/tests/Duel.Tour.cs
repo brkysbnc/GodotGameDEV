@@ -150,9 +150,111 @@ public partial class Duel
                 KeyTap(Key.R);
                 GD.Print("Tower, recruitment, automatic turns, knight hit, Nera parry and solo victory passed");
                 break;
+            case 27:
+                NewDuel(new Progress { Equipped=Sword.Ember },Encounter.Vault);
+                Go(Page.Fight);
+                KeyTap(Key.Key2);
+                break;
+            case 28:
+                if(b.Phase==Phase.Combo && b.Time>=b.Target) CombatInput(false,false);
+                if(b.Phase!=Phase.Strike || b.Time<.53f) return;
+                if(!weaponView.Visible || yard.Hero.Layers!=0) throw new InvalidOperationException("Series weapon missing");
+                Snap("ember-chain");
+                break;
+            case 29:
+                if(b.Phase==Phase.Choose) KeyTap(b.Rage==100?Key.Key3:Key.Key2);
+                if(b.Phase==Phase.Combo && b.Time>=b.Target) CombatInput(false,false);
+                if(b.Phase==Phase.Enemy && b.Move==Move.Miss && b.Time>=b.Impact-.05f) CombatInput(true,false);
+                if(b.Phase==Phase.Recover && b.Time is >.14f and <.19f) Snap("ember-parry");
+                if(b.Phase!=Phase.Strike || b.Move!=Move.Fury || b.Time<.68f) return;
+                if(!weaponView.Visible || yard.Hero.Layers!=0) throw new InvalidOperationException("Fury weapon missing");
+                Snap("ember-fury");
+                GD.Print("Equipped blade on series and fury passed");
+                KeyTap(Key.Escape);
+                break;
+            case 30:
+                NewDuel(new Progress { Level=4, MageJoined=true, Equipped=Sword.Ember, Owned=[Sword.Oath,Sword.Ember] });
+                KeyTap(Key.C);
+                KeyTap(Key.Tab);
+                KeyTap(Key.Up);
+                KeyTap(Key.Right);
+                KeyTap(Key.Right);
+                KeyTap(Key.Right);
+                KeyTap(Key.X);
+                break;
+            case 31:
+                Snap("nera-stats");
+                KeyTap(Key.Enter);
+                if(!b.Hero.VenomStaff || b.Hero.Nera.Stats[5]!=3 || b.Hero.Stats[5]!=0)
+                    throw new InvalidOperationException("Mage gear or stats failed");
+                KeyTap(Key.C);
+                KeyTap(Key.M);
+                KeyTap(Key.G);
+                KeyTap(Key.G);
+                break;
+            case 32:
+                Snap("raid-map");
+                KeyTap(Key.Enter);
+                break;
+            case 33:
+                if(b.Time<.5f) return;
+                if(b.Foes.Length!=3 || !b.Casting) throw new InvalidOperationException("Speed or encounter failed");
+                KeyTap(Key.Left);
+                break;
+            case 34:
+                if(b.Mark!=2) throw new InvalidOperationException("Target selection failed");
+                Snap("raid");
+                KeyTap(Key.Key2);
+                break;
+            case 35:
+                if(b.Phase==Phase.Combo && b.Time>=b.Target) CombatInput(false,false);
+                if(b.Phase!=Phase.Strike || b.Time<.69f) return;
+                Snap("raid-area");
+                if(Array.Exists(b.Foes,e=>e.Hp==e.MaxHp)) throw new InvalidOperationException("Area hit failed");
+                break;
+            case 36:
+                if(b.Phase==Phase.Choose)
+                {
+                    if(b.Round==2 && b.Casting) Snap("raid-two");
+                    if(b.Rage>=100) KeyTap(Key.Key3);
+                    else KeyTap(Key.Space);
+                }
+                if(b.Phase==Phase.Charge && b.Time>=b.Target) CombatInput(false,true);
+                if(b.Phase==Phase.Enemy && b.Time>=b.Impact-.05f && b.Move==Move.Miss)
+                {
+                    if(b.Spellcaster) Snap("raid-spell");
+                    CombatInput(true,false);
+                }
+                if(b.Phase==Phase.Stagger && b.Time is >.21f and <.26f) Snap("raid-break");
+                if(!Ended) return;
+                if(!b.Won || !b.Cleared || b.GoldEarned<135 || savePath!=null)
+                    throw new InvalidOperationException("Party encounter failed");
+                GD.Print($"Raid cleared, {b.Round} rounds, {b.Parries} parries, area, targeting, speed and staff passed");
+                KeyTap(Key.R);
+                break;
+            case 37:
+                KeyTap(Key.M);
+                KeyTap(Key.G);
+                KeyTap(Key.Enter);
+                if(b.Foes.Length!=2) throw new InvalidOperationException("Patrol selection failed");
+                break;
+            case 38:
+                if(b.Phase==Phase.Choose)
+                {
+                    if(b.Round==2 && b.Casting && b.Time<.3f) return;
+                    if(b.Round==2 && b.Casting) Snap("patrol-break");
+                    KeyTap(Key.Space);
+                }
+                if(b.Phase==Phase.Charge && b.Time>=b.Target) CombatInput(false,true);
+                if(b.Phase==Phase.Enemy && b.Time>=b.Impact-.05f && b.Move==Move.Miss) CombatInput(true,false);
+                if(!Ended) return;
+                if(!b.Won || !b.Cleared || b.GoldEarned<90) throw new InvalidOperationException("Patrol failed");
+                GD.Print("Patrol victory and rewards passed");
+                KeyTap(Key.R);
+                break;
             default:
                 // Capture both facings at the same idle frame on the temporary hero.
-                int pose=step-27;
+                int pose=step-39;
                 if(pose>0) Snap($"facing-{(Sword)((pose-1)/2)}-{((pose-1)%2==0?"right":"left")}");
                 if(pose==icons.Length*2) { GetTree().Quit(); return; }
                 b.Hero.Equipped=(Sword)(pose/2);

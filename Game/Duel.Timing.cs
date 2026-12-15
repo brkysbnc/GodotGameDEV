@@ -12,13 +12,14 @@ public partial class Duel
     Vector2 TargetCenter(int beat)
     {
         var feet=yard.Camera.UnprojectPosition(yard.Foe.Position).Round();
-        return feet+(beat switch {
+        var p=feet+(beat switch {
             0=>new Vector2(-201,-148),
             1=>new Vector2(-32,-266),
             2=>new Vector2(135,-148),
             3=>new Vector2(-34,-115),
             _=>new Vector2(-185,-179)
         });
+        return new(Math.Clamp(p.X,95,1185),Math.Clamp(p.Y,198,612));
     }
 
     void TimingBurst()

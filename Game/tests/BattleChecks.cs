@@ -19,8 +19,57 @@ public static class BattleChecks
         b.Tick(.8f);
     }
 
+    static void Tactics()
+    {
+        var team=new Progress { MageJoined=true, Nera=new Member { Level=3, Stats=[0,0,0,0,0,3] } };
+        var raid=new Battle(team,Encounter.Raid);
+        Check(raid.Order.SequenceEqual(new[]{1,0,3,4,2}),"Initiative includes fast enemies");
+        raid.Aim(1);
+        Attack(raid);
+        Check(raid.Order.SequenceEqual(new[]{0,4,2,3}) && raid.Foes[1].Frozen,"Frost delays a pending enemy");
+        raid.Select(Move.Heavy);
+        raid.Aim(2);
+        Check(raid.Mark==1,"Lock target during input");
+        raid.Tick(raid.Target);
+        raid.Input(false,true);
+        raid.Tick(1.4f);
+        Check(raid.Spellcaster && raid.TargetIndex==2 && raid.Mark==1,"Attacker separate from marked target");
+
+        var patrol=new Battle(new Progress { MageJoined=true, Equipped=Sword.Bone },Encounter.Patrol);
+        patrol.Aim(1);
+        patrol.Foe.Hp=1;
+        Attack(patrol,true);
+        Check(!patrol.Won && patrol.Casting && patrol.Mark==0 && patrol.Order.SequenceEqual(new[]{1,2}),"Remove killed unit from order");
+        patrol.Cycle(1);
+        Check(patrol.Mark==0,"Cannot target downed unit");
+        Attack(patrol,true);
+        Check(patrol.Turn==Fighter.Enemy && patrol.TargetIndex==0,"Live enemy acts");
+        var bleed=new Battle(new Progress { Equipped=Sword.Steel });
+        Attack(bleed,true);
+        Check(bleed.Foe.Bleed==1 && bleed.EnemyHp==Battle.MaxEnemy-bleed.Foe.LastDamage-8,"Bleed tick");
+
+        var poison=new Battle(new Progress { MageJoined=true, VenomStaff=true });
+        Attack(poison);
+        Attack(poison);
+        Check(poison.Foe.Poison==2 && poison.Damage==13,"Poison based on maximum HP");
+        var broken=new Battle();
+        broken.Foe.Posture=20;
+        Attack(broken);
+        Check(broken.Foe.Broken && broken.Phase==Phase.Stagger,"Break denies action");
+        broken.Tick(.8f);
+        Attack(broken);
+        Check(broken.Foe.LastDamage==54 && broken.Foe.Posture==broken.Foe.Guard && !broken.Foe.Broken,"Break bonus and recovery");
+        var burn=new Battle(new Progress { Equipped=Sword.Ember }) {EnemyHp=67};
+        Attack(burn);
+        Check(burn.Phase==Phase.Stagger && burn.EnemyHp==0,"Burn prevents attack");
+        burn.Tick(.8f);
+        Check(burn.Won && burn.Hero.Gold==burn.GoldEarned,"Burn victory rewarded");
+    }
+
     public static void Run()
     {
+        RelicPreview.CheckSwing();
+        Tactics();
         var b = new Battle();
         int events=0;
         b.Hit += _ => events++;
@@ -91,7 +140,7 @@ public static class BattleChecks
             && !hero.Spend(Stat.Luck) && hero.Points==0,"Three stat points");
         Check(hero.AttackDamage(100,false,false)==103 && hero.AttackDamage(100,true,false)==105
             && hero.AttackDamage(100,true,true)==158 && new Battle(hero).Hp==108,"Stat effects");
-        var capped=new Progress {Level=25, Stats=new[]{0,0,25,0,40}};
+        var capped=new Progress {Level=25, Stats=new[]{0,0,25,0,40,0}};
         Check(capped.Incoming(100)==50 && !capped.Spend(Stat.Endurance) && !capped.Spend(Stat.Luck),"Caps");
         var loss=new Battle(hero) {Round=5, Hp=1};
         Attack(loss);
@@ -99,7 +148,7 @@ public static class BattleChecks
         loss.Tick(1.1f);
         Check(loss.Phase==Phase.End && loss.Hp==0,"Lethal hit stops combo");
         Check(hero.Level==2 && hero.Gold==59 && hero.Xp==20 && hero.Loot.Sum()==1
-            && hero.Stats.SequenceEqual(new[]{1,1,0,1,0}),"No loss on defeat");
+            && hero.Stats.SequenceEqual(new[]{1,1,0,1,0,0}),"No loss on defeat");
         var shopper=new Progress {Gold=54};
         Check(!shopper.Buy(Sword.Steel) && !shopper.Equip(Sword.Steel) && !shopper.Buy(Sword.Ember),"Locked equipment");
         shopper.Gold=200;
@@ -130,10 +179,10 @@ public static class BattleChecks
         Check(fire.Damage==66 && fire.Reward==null && shopper.Owned.Length==4,"Fire bonus and no duplicate unlock");
         foreach(var sword in Enum.GetValues<Sword>())
         {
-            var equipped=new Progress {Level=2, Stats=new[]{3,0,0,0,0}, Equipped=sword};
+            var equipped=new Progress {Level=2, Stats=new[]{3,0,0,0,0,0}, Equipped=sword};
             var trial=new Battle(equipped);
             Attack(trial);
-            Check(trial.Damage==equipped.PerfectHeavy,"Damage preview for "+sword);
+            Check(trial.Foe.LastDamage==equipped.PerfectHeavy && trial.EnemyHp==trial.EnemyMax-equipped.PerfectHeavy-(sword==Sword.Ember?9:0),"Damage preview for "+sword);
         }
         var crossing=new Battle(null,Encounter.Vault) { EnemyHp=266 };
         Attack(crossing);
@@ -218,6 +267,15 @@ public static class BattleChecks
             File.WriteAllText(path,"""{"Level":5,"Xp":160,"Gold":447,"Stats":[0,0,0,9,0],"Loot":[4,4,0,0]}""");
             var old=SaveGame.Load(path);
             Check(old.Weapon==Gear.Get(Sword.Oath) && old.Gold==447 && old.Stats[3]==9 && old.Loot.Sum()==8,"Legacy save");
+            Check(old.Stats.Length==6 && old.Stats[5]==0,"Migrate speed");
+            File.WriteAllText(path,"""{"Level":4,"Xp":5,"Gold":1,"Stats":[0,0,0,9,0],"Loot":[1,1,0,0],"MageJoined":true}""");
+            var legacy=SaveGame.Load(path);
+            Check(legacy.Nera.Level==4 && legacy.Nera.Points==9 && legacy.Points==0,"Migrate party");
+            legacy.Nera.Spend(Stat.Speed);
+            legacy.VenomStaff=true;
+            SaveGame.Store(path,legacy);
+            var partySave=SaveGame.Load(path);
+            Check(partySave.Nera.Stats[5]==1 && partySave.Stats[5]==0 && partySave.VenomStaff,"Staff and speed saved independently");
             SaveGame.Store(path,rescue);
             Check(new Battle(SaveGame.Load(path)).HasMage,"Saved party");
             SaveGame.Store(path,shopper);

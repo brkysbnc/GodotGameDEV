@@ -8,7 +8,7 @@ public partial class Duel
     Page page;
     static string SoundHint => AudioServer.IsBusMute(0)?"F10   Sesi aç":"F10   Sesi kapat";
     Village town;
-    int cursor;
+    int cursor, formation;
     string message="";
     readonly Dictionary<string,Texture2D> atlas=new();
     Texture2D[] icons;
@@ -32,6 +32,7 @@ public partial class Duel
     void Go(Page next)
     {
         page=next;
+        formation=0;
         cursor=page==Page.Gear?Array.IndexOf(Items,b.Hero.Equipped):0;
         message="";
         draft=null;
@@ -54,6 +55,8 @@ public partial class Duel
         if(page==Page.Map || page==Page.Gate)
         {
             var dest=page==Page.Gate?Encounter.Tower:(Encounter)cursor;
+            if(dest==Encounter.Cemetery && b.Hero.MageJoined && formation>0)
+                dest=formation==1?Encounter.Patrol:Encounter.Raid;
             if(dest==Encounter.Vault && VaultCleared) return;
             if(dest==Encounter.Tower)
             {
@@ -103,7 +106,8 @@ public partial class Duel
             else if(p.Y>620) Go(Page.Town);
             else if(page==Page.Map)
             {
-                if(p.Y>=493) Activate();
+                if(cursor==0 && b.Hero.MageJoined && new Rect2(304,395,322,45).HasPoint(p)) formation=(formation+1)%3;
+                else if(p.Y>=493) Activate();
                 else if(p.X<316) Go(Page.Town);
                 else cursor=p.X<607?0:p.X<879?1:2;
             }
@@ -133,6 +137,7 @@ public partial class Duel
             if(key==Key.M) OpenTownMenu(3);
             return;
         }
+        if(page==Page.Map && cursor==0 && key==Key.G && b.Hero.MageJoined) { formation=(formation+1)%3; return; }
         if(key==Key.Enter || key==Key.KpEnter) { Activate(); return; }
         if(page==Page.Gate) return;
         int count=page==Page.Map?3:Items.Length;
@@ -168,7 +173,7 @@ public partial class Duel
                 DrawRect(new Rect2(0,715-i*5,1280,5),new Color(Ink,1-i*.025f));
             }
             Text("KÜL GEÇİDİ",640,54,34,Gold);
-            Text("KARA YEMİN    v0.5.1",640,83,16,Paper);
+            Text("KARA YEMİN    v0.6",640,83,16,Paper);
             Text($"SV. {b.Hero.Level}    {b.Hero.Weapon.Name}",174,53,21,Paper);
             Text($"{b.Hero.Gold} ALTIN",1130,53,21,Gold);
             Text(b.Hero.MageJoined?"Ekip   2 / 4   ·   Nera":b.Hero.TowerOpen?"Yeni görev   Büyücü Kulesi":"Görev   Kemik Bekçisi",1050,87,17,b.Hero.MageJoined?Violet:Ice);
@@ -185,7 +190,8 @@ public partial class Duel
                 float t=(clock*(.62f+i%4*.2f)+i*.37f)%1;
                 DrawRect(new Rect2(flame+new Vector2(MathF.Sin(i*3+clock)*t*39,-t*77),new(4,4)),new Color(Gold,1-t));
             }
-            string[] labels={"B   Demirci","I   Ekipman","C   Karakter"+(b.Hero.Points>0?" +"+b.Hero.Points:""),"M   Harita"};
+            int available=b.Hero.Points+(b.Hero.Nera?.Points??0);
+            string[] labels={"B   Demirci","I   Ekipman","C   Karakter"+(available>0?" +"+available:""),"M   Harita"};
             for(int i=0;i<4;i++) Banner(labels[i],235+i*270,635,244,i==3);
             Text($"A / D   Yürü        E   Etkileşim        {SoundHint}        ESC   Çıkış",640,692,18,Paper);
         }
@@ -296,11 +302,14 @@ public partial class Duel
         Banner("Kor Mahzeni",753,418,216,cursor==1);
         Banner("Büyücü Kulesi",1020,368,246,cursor==2);
         Banner("SEFER HARİTASI",640,84,320,false);
+        if(cursor==0 && b.Hero.MageJoined)
+            Banner($"G   Düşman sayısı   {formation+1}",465,425,316,true);
         Panel(151,498,978,119);
-        Text(cursor switch {0=>"Kemik Bekçisi   /   260 can",1=>"Kor Muhafızı   /   440 can",_=>"Mühürdar   /   380 can"},435,546,24,Paper);
+        Text(cursor switch {0=>formation switch {1=>"Devriye   /   2 düşman",2=>"Pusu   /   3 düşman",_=>"Kemik Bekçisi   /   260 can"},1=>"Kor Muhafızı   /   440 can",_=>"Mühürdar   /   380 can"},435,546,24,Paper);
         var reward=cursor==0?Sword.Bone:Sword.Ember;
         bool earned=Array.IndexOf(b.Hero.Owned,reward)>=0;
-        if(cursor==2)
+        if(cursor==0 && formation>0) Text(formation==1?"Kalkan ve Akıncı   /   90 altın":"Kalkan, Akıncı ve Kâhin   /   135 altın",435,582,18,Gold);
+        else if(cursor==2)
             Text(b.Hero.MageJoined?"Nera ekibinde   /   Kule yankısı":b.Hero.TowerOpen?"Ödül     Nera ekibe katılır":"Önce Kemik Bekçisi'ni yen",435,582,18,Violet);
         else Text((cursor==0?"Ana yol":"İsteğe bağlı")+"     "+Gear.Get(reward).Name+(earned?"  (alındı)":""),435,582,18,cursor==0?Ice:Gold);
         bool locked=cursor==1 && VaultCleared || cursor==2 && !b.Hero.TowerOpen;

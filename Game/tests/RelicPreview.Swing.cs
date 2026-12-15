@@ -26,6 +26,46 @@ public partial class RelicPreview
 
     static float Lunge(float t) => Mathf.SmoothStep(SwingStart,Contact,t)*.46f;
 
+    Move technique;
+    int cuts;
+    float motion;
+    Color edge;
+    void SkillPose(Battle b)
+    {
+        technique=b.Phase==Phase.Strike?b.Move:Move.Parry;
+        cuts=technique==Move.Chain?Math.Max(1,b.Hits):1;
+        motion=technique!=Move.Parry?(b.Time-.24f)/.72f:
+            b.Phase==Phase.Enemy?.32f*Mathf.SmoothStep(0,.09f,b.AttemptAge):.32f+.68f*b.Time/(b.Continues?.29f:.55f);
+        edge=b.Hero.Equipped switch { Sword.Moon=>new("92eaff"), Sword.Bone=>new("c0ff87"), _=>new("e6edff") };
+        arm=SkillArm(technique,cuts,motion);
+        hand=Cell(arm.Wrist);
+        angle=arm.Angle;
+        time=SwingStart+motion*.33f;
+        actor.Layers=0;
+        QueueRedraw();
+    }
+
+    static Arm SkillArm(Move move,int count,float u)
+    {
+        float progress=Mathf.SmoothStep(.08f,.84f,u);
+        float sweep=(1-MathF.Cos(progress*count*Mathf.Pi))*.5f;
+        float tilt=MathF.Sin(u*Mathf.Pi);
+        float upper=4+38*sweep, lower=-61+133*sweep;
+        if(move==Move.Fury)
+        {
+            upper=-105+410*progress;
+            lower=-145+578*progress;
+        }
+        if(move==Move.Parry)
+        {
+            upper=22+25*progress;
+            lower=-28+81*Mathf.SmoothStep(.32f,.75f,u);
+        }
+        var shoulder=new Vector2(67+6*tilt,44+3*tilt);
+        var elbow=shoulder+Vector2.FromAngle(Mathf.DegToRad(upper))*8;
+        return new(shoulder,elbow,elbow+Vector2.FromAngle(Mathf.DegToRad(lower))*7,tilt);
+    }
+
     const float FireLife=.29f;
     static readonly Color[] Fire={Colors.Transparent,new("bd2317"),new("f04613"),new("ff8116"),new("ffb52a"),new("ffdf46"),new("fff5a0")};
     readonly int[,] heatMap=new int[80,144];
@@ -35,7 +75,8 @@ public partial class RelicPreview
         // Keep the fire on the knight's pixel grid, fixed to the ground during the step.
         Array.Clear(heatMap);
         float px=ScalePx;
-        var origin=Cell(new(0,-16))+Vector2.Right*((Lunge(Contact)-Lunge(time))/actor.PixelSize*px);
+        var origin=Cell(new(0,-16));
+        if(!skill) origin+=Vector2.Right*((Lunge(Contact)-Lunge(time))/actor.PixelSize*px);
         void Ember(Vector2 point,float radius,int heat)
         {
             if(radius<=0 || point.Y<4) return;
@@ -55,12 +96,18 @@ public partial class RelicPreview
         for(int i=0;i<=96;i++)
         {
             float u=i/96f, t=Mathf.Lerp(SwingStart,Contact,u);
-            if(t>time) break;
-            float age=(time-t)/FireLife;
+            if(skill?u>motion:t>time) break;
+            float age=skill?(motion-u)*(technique==Move.Fury?3.7f:6f):(time-t)/FireLife;
             if(age>=1) continue;
-            var pose=Downstroke(u);
+            var pose=skill?SkillArm(technique,cuts,u):Downstroke(u);
             var dir=Vector2.FromAngle(pose.Angle);
-            var grip=pose.Wrist+Vector2.Right*((Lunge(t)-Lunge(Contact))/actor.PixelSize);
+            var grip=pose.Wrist;
+            if(!skill) grip+=Vector2.Right*((Lunge(t)-Lunge(Contact))/actor.PixelSize);
+            if(equipped!=null)
+            {
+                Ember(grip+dir*21,2.8f*(1-age),6);
+                continue;
+            }
             float curl=MathF.Sin(i*.71f+age*9)+.6f*MathF.Sin(i*1.39f-age*15);
             float width=Mathf.SmoothStep(.02f,.32f,u)*(4.1f+1.55f*curl)-age*age*10;
             var p=grip+dir*(21+curl)+new Vector2(age*curl*2,-age*age*6);
@@ -82,7 +129,7 @@ public partial class RelicPreview
             }
         }
         float hit=(time-Contact)/FireLife;
-        if(hit>=0 && hit<1)
+        if(!skill && hit>=0 && hit<1)
         {
             for(int i=0;i<18;i++)
             {
@@ -99,11 +146,11 @@ public partial class RelicPreview
             while(x+1<144 && heatMap[y,x+1]==level) x++;
             var a=(origin+new Vector2(start-.5f,y-.5f)*px).Round();
             var b=(origin+new Vector2(x+.5f,y+.5f)*px).Round();
-            DrawRect(new Rect2(a,b-a),Fire[level]);
+            DrawRect(new Rect2(a,b-a),equipped==null?Fire[level]:new Color(edge,level*.14f));
         }
     }
 
-    static void CheckSwing()
+    public static void CheckSwing()
     {
         foreach(int i in new[]{8,9})
         {
@@ -120,7 +167,16 @@ public partial class RelicPreview
                Math.Abs((pose.Wrist-pose.Elbow).AngleTo(Vector2.FromAngle(pose.Angle))+Mathf.DegToRad(61))>.001f)
                 throw new InvalidOperationException("Invalid swing pose");
         }
-        GD.Print("101 swing poses and both transitions passed");
+        foreach(var move in new[]{Move.Chain,Move.Fury,Move.Parry})
+        for(int count=1;count<=4;count++)
+        for(int sample=0;sample<=100;sample++)
+        {
+            var pose=SkillArm(move,count,sample/100f);
+            if(Math.Abs(pose.Shoulder.DistanceTo(pose.Elbow)-8)>.001f ||
+               Math.Abs(pose.Wrist.DistanceTo(pose.Elbow)-7)>.001f || !float.IsFinite(pose.Angle))
+                throw new InvalidOperationException("Skill grip detached");
+        }
+        GD.Print("Heavy, series, fury and parry poses passed");
     }
 
     // Intermediate silhouettes between the sheet's raised and kneeling poses.

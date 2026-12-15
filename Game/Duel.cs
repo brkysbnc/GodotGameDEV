@@ -70,13 +70,13 @@ public partial class Duel : Node2D
     {
         b=new Battle(hero,location);
         yard.SetRoom(location);
-        yard.Foe.Offset=b.Tower?new(0,27):new(-38,52);
+        SetupOpponents();
         yard.Armor.SetShaderParameter("edge_tint",hero.Equipped switch {
             Sword.Moon=>Ice, Sword.Bone=>new Color("b9ff92"), Sword.Ember=>Gold, _=>Paper });
-        yard.Foe.PixelSize=b.Tower?.052f:b.Boss?.031f:.025f;
         startXp=hero.Xp;
         startGoal=hero.NextXp;
-        flash=mageLead=0;
+        flash=0;
+        mageLead=b.Casting?1:0;
         lastBeat=-1;
         b.Hit += target => {
             enemyHit=target; flash=.48f;
@@ -109,12 +109,23 @@ public partial class Duel : Node2D
         }
         if(draft!=null) { StatInput(e); return; }
         if(page!=Page.Fight) { TownInput(e); return; }
+        if(b.Group && b.Phase==Phase.Choose && e is InputEventMouseButton {Pressed:true, ButtonIndex:MouseButton.Left} mouse)
+        {
+            for(int i=0;i<b.Foes.Length;i++)
+            {
+                var p=yard.Camera.UnprojectPosition(yard.Rivals[i].Position);
+                if(new Rect2(p.X-77,p.Y-290,154,302).HasPoint(mouse.Position)) b.Aim(i);
+            }
+            return;
+        }
         if(e is not InputEventKey k || k.Echo) return;
         if(k.Pressed && k.Keycode==Key.R) { NewDuel(b.Hero,b.Location); return; }
         if(k.Pressed && k.Keycode==Key.Escape) { Go(Page.Town); return; }
         if(b.Phase==Phase.Choose && k.Pressed)
         {
-            if(k.Keycode==Key.C) ShowStats();
+            if(k.Keycode==Key.C) ShowStats(b.Casting);
+            if(k.Keycode is Key.Left or Key.A) b.Cycle(-1);
+            if(k.Keycode is Key.Right or Key.D) b.Cycle(1);
             if(k.Keycode==Key.Space) b.Select(Move.Heavy);
             if(k.Keycode==Key.Key2) b.Select(Move.Chain);
             if(k.Keycode==Key.Key3) b.Select(Move.Fury);
@@ -148,10 +159,9 @@ public partial class Duel : Node2D
         if(b.HasMage && !Ended && draft==null)
         {
             bool front=b.Casting || b.MageTarget;
-            if(b.Phase==Phase.Strike && b.Time>.9f && b.EnemyHp>0)
-                front=!b.Casting ? b.MageHp>0 : b.NextDefender==Fighter.Nera;
-            if(b.Phase==Phase.Recover && !b.Continues && b.Time>.64f && b.EnemyHp>0)
-                front=b.Hp==0 && b.MageHp>0;
+            if(!b.Cleared && (b.Phase==Phase.Strike && b.Time>.9f ||
+                b.Phase==Phase.Recover && !b.Continues && b.Time>.64f ||
+                b.Phase==Phase.Stagger && b.Time>.38f)) front=b.MageLeadsNext();
             mageLead=Mathf.MoveToward(mageLead,front?1:0,dt*2.7f);
         }
         Display();
@@ -226,16 +236,15 @@ public partial class Duel : Node2D
 
     void Display()
     {
+        PositionOpponents();
         float t=b.Time,x=-3.35f,y=3.35f;
         int h=32+(int)(clock*8)%6, s=0, f=(int)(clock*12)%39;
         if(b.Phase==Phase.Charge && !b.Casting) h=47+Math.Min(5,(int)(t*12));
         if(b.Phase==Phase.Strike)
         {
             if(b.Move!=Move.Heavy || weaponView==null) x+=4.5f*(Slide(t/.36f)-Slide((t-.87f)/.45f));
-            h=t<.26f||t>.96f?160+(int)(t*20)%12:b.Move switch {
-                Move.Heavy=>44+Math.Clamp((int)((t-.23f)*25),0,18),
-                Move.Fury=>222+Math.Clamp((int)((t-.26f)*50),0,34),
-                _=>84+Math.Clamp((int)((t-.26f)*40),0,28)};
+            h=b.Move==Move.Heavy && t is >=.26f and <=.96f?
+                44+Math.Clamp((int)((t-.23f)*25),0,18):160+(int)(t*20)%12;
             if(t>=.52f) { s=b.EnemyHp==0?4:3; f=(int)((t-.52f)*(s==4?32:16)); if(f>6 && s==3)s=0; }
         }
         if(b.Phase==Phase.Enemy)
@@ -286,13 +295,18 @@ public partial class Duel : Node2D
             if(lead is >0 and <1 && h is >=32 and <=37) h=160+(int)(lead*11);
         }
         if(b.Hp==0) h=b.Phase==Phase.Recover && !b.MageTarget?291+Math.Min(8,(int)(t*11)):299;
-        yard.Hero.Position=new(x,0,b.Hp>0?-1.45f*lead:0);
-        yard.Foe.Position=new(b.Tower?3.35f:y,0,0);
-        yard.Foe.Modulate=!b.Boss?Colors.White:b.Enraged?new Color(1.95f,.82f,.53f):new Color(1.6f,1.12f,.66f);
+        var reach=Reach();
+        yard.Hero.Position=new Vector3(x,0,b.Hp>0?-1.45f*lead:0)+(b.Casting?Vector3.Zero:reach);
+        var home=Home(b.TargetIndex);
+        float travel=b.Phase==Phase.Enemy?Slide((t+Battle.Approach-b.RunUp)/Battle.Approach):
+            b.Phase==Phase.Recover?(b.Continues?1:1-Slide((t-.43f)/.62f)):0;
+        yard.Foe.Position=b.Spellcaster?home:home.Lerp(new Vector3(3.35f,0,.35f),travel)+Vector3.Right*(y-3.35f);
+        if(b.Boss) yard.Foe.Modulate=b.Enraged?new Color(1.95f,.82f,.53f):new Color(1.6f,1.12f,.66f);
         yard.Hero.RegionRect=new(h%18*144+1,h/18*64+1,142,62);
         yard.Foe.Texture=enemy[s];
         yard.Foe.RegionRect=new(192*Math.Min(f,enemy[s].GetWidth()/192-1),0,192,112);
-        if(b.Tower) KeeperPose();
+        if(b.Spellcaster) KeeperPose();
+        if(b.Foe.Broken && b.EnemyHp>0) FallenPose(yard.Foe,b.Foe);
         if(!preview) MagePose(lead);
         float shake=Math.Max(0,flash-.33f);
         yard.Camera.Position=new(shake*MathF.Sin(clock*155),3.4f+shake*.45f*MathF.Cos(clock*103),11);
@@ -326,9 +340,9 @@ public partial class Duel : Node2D
             DrawTextureRectRegion(actionBar,new Rect2(x,509,width,175),new Rect2(source,72,span,588));
         Part(52,102,0,296);
         var weapon=b.Hero.Weapon;
-        string[] actions=b.Casting?new[]{"Ay Mührü","Ay Şifası","Gece Yarığı"}:new[]{weapon.Heavy,weapon.Chain,"Kül Fırtınası"};
+        string[] actions=b.Casting?new[]{b.Hero.VenomStaff?"Zehir Mührü":"Buz Mührü","Ay Şifası","Gece Yarığı"}:new[]{weapon.Heavy,weapon.Chain,"Kül Fırtınası"};
         string[] keys={"SPACE","2","3"};
-        string[] hints={"Tut ve bırak",b.Casting?"2 kez  /  +18 can":$"{b.Beats} kez SPACE","100 öfke"};
+        string[] hints={"Tut ve bırak",b.Casting?"2 kez / Alan + Şifa":$"{b.Beats} kez SPACE",b.Group?"Alan / 100 öfke":"100 öfke"};
         int[] frames={54,67,77};
         for(int i=0;i<3;i++)
         {
@@ -365,14 +379,15 @@ public partial class Duel : Node2D
         }
         if(b.HasMage) PartyHud();
         else Bar(15,"KARA ŞÖVALYE",b.Hp,b.Hero.MaxHp,false);
-        Bar(845,b.Tower?"MÜHÜRDAR":b.Boss?"KOR MUHAFIZI":"KEMİK BEKÇİSİ",b.EnemyHp,b.EnemyMax,true);
+        Bar(845,b.Foe.Name,b.EnemyHp,b.EnemyMax,true);
         Text(b.Tower?"BÜYÜCÜ KULESİ":b.Boss?"KOR MAHZENİ":"KÜL MEZARLIĞI",640,57,30,Gold);
-        Text("TUR  "+b.Round,640,90,21,Paper);
+        Text("TUR  "+b.Round,640,86,19,Paper);
+        DrawOrder();
         if(b.Boss && b.EnemyHp>0)
         {
             Color ember=b.Enraged?new("ff8047"):Gold;
-            Text(b.Enraged?"KOR ÖFKESİ":"MAHZENİN BEYİ",1058,126,18,ember);
-            foreach(int side in new[]{-1,1}) Gem(new(1058+side*106,119),9,ember);
+            Text(b.Enraged?"KOR ÖFKESİ":"MAHZENİN BEYİ",1058,160,18,ember);
+            foreach(int side in new[]{-1,1}) Gem(new(1058+side*106,153),9,ember);
             var feet=yard.Camera.UnprojectPosition(yard.Foe.Position);
             for(int i=0;i<(b.Enraged?24:10);i++)
             {
@@ -395,6 +410,7 @@ public partial class Duel : Node2D
             if(saveError!="") Text(saveError,640,690,19,new("ff8773"));
             return;
         }
+        DrawTargets();
         DrawMagic();
         if(flash>0)
         {
@@ -409,15 +425,17 @@ public partial class Duel : Node2D
         {
             Actions();
             if(b.HasMage)
-                Text(b.Casting?"NERA   /   Büyücü":"ŞÖVALYE   /   "+b.Hero.Weapon.Name,640,519,20,b.Casting?Violet:Gold);
-            string points=b.Hero.Points>0?$" (+{b.Hero.Points})":"";
-            Text($"C   Karakter{points}      R   Yeniden başlat      ESC   Kasaba      {SoundHint}",640,697,19,b.Hero.Points>0?Gold:new("c0bdd0"));
+                Text(b.Casting?"NERA   /   "+b.Hero.Staff:"ŞÖVALYE   /   "+b.Hero.Weapon.Name,640,519,20,b.Casting?Violet:Gold);
+            int available=b.Casting?b.Hero.Nera.Points:b.Hero.Points;
+            string points=available>0?$" (+{available})":"";
+            Text($"C   Karakter{points}      R   Yeniden başlat      ESC   Kasaba      {SoundHint}",640,697,19,available>0?Gold:new("c0bdd0"));
         }
         else if(b.Phase==Phase.Strike || b.Phase==Phase.Recover && flash>0)
         {
             if(b.Phase==Phase.Strike) TimingBurst();
             Text(b.Critical?"KRİTİK   "+b.Result:b.Result,640,612,36,Gold);
         }
+        else if(b.Phase==Phase.Stagger) Text(b.Result,640,612,31,Ice);
         else if(b.Phase is Phase.Charge or Phase.Combo) TimingHud();
     }
 }

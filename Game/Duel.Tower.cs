@@ -91,7 +91,7 @@ public partial class Duel
                 frame=Math.Clamp((int)((t-.26f)*13),0,7);
             }
         }
-        mage.Position=captive?new Vector3(0,.18f,-2.45f):new Vector3(x,0,Mathf.Lerp(-.72f,.43f,lead));
+        mage.Position=captive?new Vector3(0,.18f,-2.45f):new Vector3(x,0,Mathf.Lerp(-.72f,.43f,lead))+(b.Casting?Reach():Vector3.Zero);
         mage.Texture=companion[sheet];
         mage.RegionRect=new(frame*250,0,250,250);
         mage.Modulate=captive?new Color(.75f,1.1f,1.8f):new Color(1.65f,1.55f,1.95f);
@@ -115,18 +115,7 @@ public partial class Duel
         }
         Row(35,Fighter.Knight,"ŞÖVALYE",b.Hp,b.Hero.MaxHp,b.KnightRage,Gold);
         Row(111,Fighter.Nera,"NERA",b.MageHp,b.MageMaxHp,b.MageRage,Violet);
-        void Slot(Fighter actor,string label,int x,Color color,bool alive)
-        {
-            bool active=b.Turn==actor && alive;
-            Text(label,x,124,18,active?color:alive?Paper:Steel);
-            if(active) DrawRect(new Rect2(x-40,130,80,3),color);
-        }
-        Text($"SV. {b.Hero.Level}   {b.Hero.Xp}/{b.Hero.NextXp} XP",1058,b.Boss?153:126,17,Paper);
-        Slot(Fighter.Knight,"ŞÖVALYE",519,Gold,b.Hp>0);
-        Gem(new(585,117),5,Steel);
-        Slot(Fighter.Nera,"NERA",640,Violet,b.MageHp>0);
-        Gem(new(695,117),5,Steel);
-        Slot(Fighter.Enemy,"DÜŞMAN",761,new("ff8871"),b.EnemyHp>0);
+        if(!b.Group) Text($"SV. {b.Hero.Level}   {b.Hero.Xp}/{b.Hero.NextXp} XP",1058,b.Boss?188:165,16,Paper);
     }
 
     void DrawMagic()
@@ -143,7 +132,7 @@ public partial class Duel
             DrawArc(p,72+20*u,-1.32f,1.32f,16,new Color(Violet,1-u),8);
             DrawArc(p,66+20*u,-1.32f,1.32f,16,new Color(Paper,1-u),3);
         }
-        if(!b.Tower) return;
+        if(!b.Spellcaster) return;
         if(!b.Hero.MageJoined)
         {
             var center=yard.Camera.UnprojectPosition(yard.Mage.Position+Vector3.Up*1.25f);

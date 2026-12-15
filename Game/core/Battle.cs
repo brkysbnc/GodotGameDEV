@@ -1,8 +1,8 @@
 using System;
 
-public enum Encounter { Cemetery, Vault, Tower }
+public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid }
 public enum Fighter { Knight, Nera, Enemy }
-public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, End }
+public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, Stagger, End }
 public enum Move { Heavy, Chain, Fury, Dodge, Parry, Miss }
 
 public readonly record struct Swing(float Raise, float Hold, int Damage, bool Feint=false)
@@ -11,7 +11,7 @@ public readonly record struct Swing(float Raise, float Hold, int Damage, bool Fe
     public float Duration => Raise + Hold + Downstroke + (Feint ? FakeDuration : 0);
 }
 
-public sealed class Battle
+public sealed partial class Battle
 {
     public const int MaxEnemy = 260;
     public const int HeavyBase = 36;
@@ -20,16 +20,15 @@ public sealed class Battle
     public readonly Encounter Location;
     public bool Boss => Location==Encounter.Vault;
     public bool Tower => Location==Encounter.Tower;
-    public int EnemyMax => Tower?380:Boss?440:MaxEnemy;
     public bool Recruited {get; private set;}
     public Fighter Turn {get; private set;} = Fighter.Knight;
     public Fighter Defender {get; private set;} = Fighter.Knight;
-    public Fighter NextDefender => MageHp>0 && (Hp==0 || Round%2==0) ? Fighter.Nera : Fighter.Knight;
+    Fighter TargetOf(int enemy) => MageHp>0 && (Hp==0 || (Round+enemy)%2==0) ? Fighter.Nera : Fighter.Knight;
     public bool Casting => Turn==Fighter.Nera;
     public bool MageTarget => Turn==Fighter.Enemy && Defender==Fighter.Nera;
-    public bool HasMage => MageMaxHp>0;
-    public bool Won => Phase==Phase.End && EnemyHp==0;
-    public int MageMaxHp {get;}
+    public bool HasMage {get;}
+    public bool Won => Phase==Phase.End && Cleared;
+    public int MageMaxHp => HasMage?Hero.NeraMax:0;
     public int MageHp;
     public int KnightRage {get; private set;}
     public int MageRage {get; private set;}
@@ -59,9 +58,11 @@ public sealed class Battle
     {
         Hero=hero ?? new Progress();
         Location=location;
-        EnemyHp=EnemyMax;
         Hp=Hero.MaxHp;
-        MageHp=MageMaxHp=Hero.MageJoined?72+4*(Hero.Level-1):0;
+        HasMage=Hero.MageJoined;
+        if(HasMage) Hero.Recruit();
+        MageHp=MageMaxHp;
+        SetupTeam();
     }
 
     void Finish()
@@ -72,15 +73,15 @@ public sealed class Battle
             + (30*Parries+24*Dodges)/Math.Max(1,incomingHits);
         int tier=score>=90 ? 3 : score>=70 ? 2 : score>=45 ? 1 : 0;
         Rank="CBAS"[tier].ToString();
-        GoldEarned=((Boss?110:Tower?75:45)*(100+tier*10)+50)/100;
+        GoldEarned=((Group?45*Foes.Length:Boss?110:Tower?75:45)*(100+tier*10)+50)/100;
         int level=Hero.Level;
         Drop=Hero.Award(GoldEarned);
         if(Tower)
         {
             Recruited=!Hero.MageJoined;
-            Hero.MageJoined=true;
+            Hero.Recruit();
         }
-        else
+        else if(!Group)
         {
             var sword=Boss?Sword.Ember:Sword.Bone;
             if(Hero.Unlock(sword)) Reward=sword;
@@ -90,8 +91,13 @@ public sealed class Battle
 
     int Outgoing(int amount,bool counter)
     {
-        Critical=Random.Shared.Next(100)<Hero.Stats[(int)Stat.Luck];
-        if(Casting || MageTarget) return (int)Math.Round((amount+Hero.Level*2)*(Critical?1.5:1));
+        Member member=Casting || MageTarget?Hero.Nera:Hero;
+        Critical=Random.Shared.Next(100)<member.Stats[(int)Stat.Luck];
+        if(Casting || MageTarget)
+        {
+            int bonus=counter?member.Stats[3]*5:member.Stats[0]*3;
+            return (int)Math.Round((amount+member.Level*2)*(100+bonus)*(Critical?1.5:1)/100);
+        }
         return Hero.AttackDamage(amount,counter,Critical);
     }
     public const float HeavyTarget = 1, Guard = .155f, Evade = .26f;
@@ -120,12 +126,12 @@ public sealed class Battle
     int pattern, index;
     Swing[] sequence=Patterns[0];
     public Swing Swing => sequence[index];
-    public float RunUp => !Tower && index==0 ? Approach : 0;
-    public float Impact => RunUp + Swing.Duration + (Tower?Flight:0);
-    public bool Continues => (MageTarget?MageHp:Hp)>0 && EnemyHp>0 && index+1 < sequence.Length;
+    public float RunUp => !Spellcaster && index==0 ? Approach : 0;
+    public float Impact => RunUp + Swing.Duration + (Spellcaster?Flight:0);
+    public bool Continues => !Foe.Broken && (MageTarget?MageHp:Hp)>0 && EnemyHp>0 && index+1 < sequence.Length;
     public float AttemptAge { get; private set; } = 1;
     public Move Attempt { get; private set; }
-    public int Hp, EnemyHp, Hits, Round = 1;
+    public int Hp, Hits, Round = 1;
     public Phase Phase;
     public Move Move;
     public float Time;
@@ -146,7 +152,7 @@ public sealed class Battle
         if (Phase != Phase.Choose || move == Move.Fury && Rage < 100) return;
         Move = move;
         Hits = Damage = Healing = 0;
-        HealMage=false;
+        HealMage=perfectStrike=false;
         attacks+=move==Move.Chain ? Beats : move==Move.Heavy ? 1 : 0;
         Result = "";
         if (move == Move.Fury) { Rage = 0; Strike(Casting?86:55,Casting?"GECE YARIĞI":"KÜL FIRTINASI"); }
@@ -158,7 +164,7 @@ public sealed class Battle
         float error = Math.Abs(Time - Target);
         if (Phase == Phase.Charge && release)
         {
-            bool perfect=error<=HeavyPerfect;
+            bool perfect=perfectStrike=error<=HeavyPerfect;
             if(perfect) PerfectHits++;
             int burn=perfect && !Casting?Hero.FireBonus:0;
             Strike(perfect?(Casting?54:HeavyBase):error<=HeavyGood?(Casting?33:24):10, burn>0?$"KOR +{burn}":perfect?"KUSURSUZ":error<=HeavyGood?"İYİ":"ZAYIF");
@@ -174,7 +180,7 @@ public sealed class Battle
             {
                 if(Casting)
                 {
-                    HealMage=Hp==0 || MageHp*Hero.MaxHp < Hp*MageMaxHp;
+                    HealMage=Hp==0 || (long)MageHp*Hero.MaxHp < (long)Hp*MageMaxHp;
                     Healing=Math.Min(18,HealMage?MageMaxHp-MageHp:Hero.MaxHp-Hp);
                 }
                 else if(Hero.Equipped==Sword.Moon) Rage=Math.Min(100,Rage+20);
@@ -211,6 +217,7 @@ public sealed class Battle
         float last = Time;
         Time += dt;
         AttemptAge += dt;
+        foreach(var e in Foes) if(e.Broken) e.BreakAge+=dt;
         switch (Phase)
         {
             case Phase.Charge when Time >= 1.48f: Strike(8,"GEÇ"); break;
@@ -220,28 +227,14 @@ public sealed class Battle
                 {
                     if(HealMage) MageHp+=Healing;
                     else Hp+=Healing;
-                    EnemyHp = Math.Max(0, EnemyHp - Damage);
+                    ResolveAttack();
                     Rage = Math.Min(100,Rage + (Move == Move.Fury ? 0 : 16));
                     Hit?.Invoke(true);
                 }
-                if (Time >= 1.32f)
-                {
-                    if (EnemyHp==0) { Finish(); break; }
-                    if(Turn==Fighter.Knight && MageHp>0)
-                    {
-                        Turn=Fighter.Nera;
-                        Begin(Phase.Choose);
-                        break;
-                    }
-                    Turn=Fighter.Enemy;
-                    Defender=NextDefender;
-                    index=0;
-                    pattern=Boss ? ((Round%4) switch { 1=>3, 2=>2, 3=>4, _=>1 }) :
-                        Round<=Patterns.Length ? Round-1 : (pattern+Random.Shared.Next(1,Patterns.Length))%Patterns.Length;
-                    // A counter can cross half health in the middle of a series.
-                    sequence=Tower?Spells[(Round-1)%Spells.Length]:Enraged?EmberPatterns[(Round-1)%EmberPatterns.Length]:Patterns[pattern];
-                    PrepareSwing();
-                }
+                if(Time>=1.32f) Advance();
+                break;
+            case Phase.Stagger when Time>=.78f:
+                Advance();
                 break;
             case Phase.Enemy when Time >= Impact:
                 if (Move == Move.Miss && Time < Impact+.085f) break;
@@ -254,10 +247,10 @@ public sealed class Battle
                 }
                 if(Move==Move.Dodge) Dodges++;
                 Critical=false;
-                int incoming=Swing.Damage+(Boss?6:0);
+                int incoming=Group?Math.Max(4,Swing.Damage*2/3):Swing.Damage+(Boss?6:0);
                 Damage = Move switch {
                     Move.Parry => Outgoing(counter,true),
-                    Move.Miss => MageTarget ? incoming : Hero.Incoming(incoming),
+                    Move.Miss => MageTarget ? (int)Math.Round(incoming*(100-2*Hero.Nera.Stats[2])/100.0) : Hero.Incoming(incoming),
                     _ => 0
                 };
                 Result = Move == Move.Parry ? "PARRY" : Move == Move.Dodge ? "KAÇINDIN" : "İSABET";
@@ -266,7 +259,11 @@ public sealed class Battle
                     if(MageTarget) MageHp=Math.Max(0,MageHp-Damage);
                     else Hp=Math.Max(0,Hp-Damage);
                 }
-                if (Move == Move.Parry) EnemyHp = Math.Max(0,EnemyHp-Damage);
+                if (Move == Move.Parry)
+                {
+                    Hurt(Foe,Damage,24);
+                    Damage=Foe.LastDamage;
+                }
                 Rage = Math.Min(100,Rage + (Move == Move.Parry ? 35 : 10));
                 Begin(Phase.Recover);
                 Hit?.Invoke(Move == Move.Parry);
@@ -276,13 +273,7 @@ public sealed class Battle
                 PrepareSwing();
                 break;
             case Phase.Recover when Time >= 1.05f:
-                if((Hp==0 && MageHp==0) || EnemyHp==0) Finish();
-                else
-                {
-                    Round++;
-                    Turn=Hp>0?Fighter.Knight:Fighter.Nera;
-                    Begin(Phase.Choose);
-                }
+                Advance();
                 break;
         }
     }

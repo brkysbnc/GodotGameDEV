@@ -27,7 +27,6 @@ Copy-GameArt skel @{
     'Death.png' = "$bone/With_FX/Strips/Skeleton_Bone_Death_192x112_31f.png"
     'Hurt.png' = "$bone/With_FX/Strips/Skeleton_Bone_Hurt_192x112_7f.png"
 }
-Copy-GameArt mattz @{ 'smith/BLACKSMITH.png' = 'FREE - Blacksmith 2D Pixel Art/Sprites/BLACKSMITH.png' }
 $weapons = @{}
 foreach ($i in 38..41) { $weapons["smith/weapon_$i.png"] = "weapon_$i.png" }
 Copy-GameArt steel $weapons
@@ -36,14 +35,6 @@ foreach ($file in 'Action_Bar.png','Player_Health_Bar.png','Health_Bar_Fill.png'
     $hud[$file] = "4 Unique RPG UI Kit/$file"
 }
 Copy-GameArt ink $hud
-$atlas = @{}
-foreach ($item in 'backgrounds/base-paper-1','bg-overlays-black/border 3','bg-overlays-black/topography1',
-    'buildings-black/cave solid','buildings-black/village solid','buildings-black/watchtower solid',
-    'icons-black/battle','icons-black/boss','misc-black/compass','mountains-black/mount1',
-    'mountains-black/mount4','trees-black/pine1 solid','trees-black/tree4 solid') {
-    $atlas["atlas/$([IO.Path]::GetFileName($item)).png"] = "Assets/$item.png"
-}
-Copy-GameArt map $atlas
 $font = Join-Path $art 'MrPixel.ttf'
 if (!(Test-Path -LiteralPath $font)) { [IO.File]::Copy((Join-Path $tools 'MrPixel.ttf'), $font) }
 
