@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public sealed class Opponent(string name,int hp,int speed,int guard,bool caster=false)
+public sealed class Opponent(string name,int hp,int speed,int guard,IAttackPlan plan)
 {
     public readonly string Name=name;
     public readonly int MaxHp=hp, Speed=speed, Guard=guard;
-    public readonly bool Caster=caster;
+    public readonly IAttackPlan Plan=plan;
+    public bool Caster => Plan is CasterPlan;
     public int Hp=hp, Posture=guard, Burn, Bleed, Poison, LastDamage;
     public bool Frozen, Stunned, Broken;
     public float BreakAge;
@@ -34,13 +35,7 @@ public sealed partial class Battle
 
     void SetupTeam()
     {
-        Foes=Location switch {
-            Encounter.Vault=>[new("KOR MUHAFIZI",440,10,150)],
-            Encounter.Tower=>[new("MÜHÜRDAR",380,10,118,true)],
-            Encounter.Patrol=>[new("KALKAN",172,9,70),new("AKINCI",136,13,60)],
-            Encounter.Raid=>[new("KALKAN",188,9,80),new("AKINCI",146,13,60),new("KÂHİN",155,11,65,true)],
-            _=>[new("KEMİK BEKÇİSİ",MaxEnemy,10,135)]
-        };
+        Foes=EncounterFactory.Create(Location);
         BuildOrder();
         StartTurn();
     }
@@ -113,10 +108,8 @@ public sealed partial class Battle
         }
         if(e.Broken) { e.Broken=false; e.BreakAge=0; e.Posture=e.Guard; }
         index=0;
-        pattern=Boss ? ((Round%4) switch { 1=>3, 2=>2, 3=>4, _=>1 }) :
-            Round<=Patterns.Length ? Round-1 : (pattern+Random.Shared.Next(1,Patterns.Length))%Patterns.Length;
-        sequence=Spellcaster?Spells[(Round-1)%Spells.Length]:Enraged?EmberPatterns[(Round-1)%EmberPatterns.Length]:
-            Group?Patterns[(pattern+TargetIndex)%Patterns.Length]:Patterns[pattern];
+        pattern=AttackPatterns.Roll(Round,pattern);
+        sequence=e.Plan.Next(new AttackContext(Round,pattern,TargetIndex,e));
         if(e.Frozen)
         {
             sequence=(Swing[])sequence.Clone();
@@ -159,8 +152,7 @@ public sealed partial class Battle
                     }
                 }
             }
-            else if(Hero.Equipped==Sword.Ember && (perfectStrike || Move==Move.Fury)) enemy.Burn=2;
-            else if(Hero.Equipped is Sword.Bone or Sword.Steel && Move==Move.Chain && Hits==Beats) enemy.Bleed=Math.Min(4,enemy.Bleed+2);
+            else Hero.Weapon.Effect.OnHit(enemy,Move,perfectStrike,Hits==Beats);
         }
         Damage=Foe.LastDamage;
     }

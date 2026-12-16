@@ -78,6 +78,7 @@ public partial class Duel : Node2D
         flash=0;
         mageLead=b.Casting?1:0;
         lastBeat=-1;
+        b.Finished += OnBattleFinished;
         b.Hit += target => {
             enemyHit=target; flash=.48f;
             if(AudioServer.IsBusMute(0)) return;
@@ -85,6 +86,13 @@ public partial class Duel : Node2D
             effects.PitchScale=b.Move==Move.Heavy?.77f:1;
             effects.Play();
         };
+    }
+
+    // Observer: savaş bittiğinde Battle haber verir, her karede durumu kontrol etmeye gerek kalmaz.
+    void OnBattleFinished()
+    {
+        if(b.Won) { SaveProgress(); PlayCue(1.55f); }
+        ShowStats();
     }
 
     void CombatInput(bool guard,bool release)
@@ -149,13 +157,7 @@ public partial class Duel : Node2D
             return;
         }
         flash=Math.Max(0,flash-dt);
-        bool wasEnded=Ended;
         if(draft==null || Ended) b.Tick(dt);
-        if(!wasEnded && Ended)
-        {
-            if(b.Won) { SaveProgress(); PlayCue(1.55f); }
-            ShowStats();
-        }
         if(b.HasMage && !Ended && draft==null)
         {
             bool front=b.Casting || b.MageTarget;

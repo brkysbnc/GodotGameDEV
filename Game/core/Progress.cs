@@ -10,6 +10,8 @@ public enum Rarity { Common, Rare, Epic, Legendary }
 public record Member
 {
     public const int VictoryXp=120, PointsPerLevel=3;
+    // Her stat puanının yüzde etkisi.
+    public const int StrengthPercent=3, MasteryPercent=5, EndurancePercent=2;
     static readonly int[] Costs={100,150,225,325,450,600};
 
     [JsonRequired] public int Level {get;set;} = 1;
@@ -54,7 +56,7 @@ public sealed record Progress : Member
     public Sword[] Owned {get;set;} = { Sword.Oath };
 
     [JsonIgnore] public Gear Weapon => Gear.Get(Equipped);
-    [JsonIgnore] public int FireBonus => Equipped==Sword.Ember?18:0;
+    [JsonIgnore] public int FireBonus => Weapon.Effect.PerfectHeavyBonus;
     [JsonIgnore] public int PerfectHeavy => AttackDamage(Battle.HeavyBase,false,false)+FireBonus;
     public bool Unlock(Sword id)
     {
@@ -80,16 +82,20 @@ public sealed record Progress : Member
 
     [JsonIgnore] public int MaxHp => 100+8*Stats[(int)Stat.Vitality];
 
+    // Decorator zinciri: taban hasar -> (karşı vuruş bonusu) -> stat/silah yüzdesi -> (kritik)
     public int AttackDamage(int damage,bool counter,bool critical)
     {
-        int bonus = counter ? 5*Stats[(int)Stat.Mastery] : 3*Stats[(int)Stat.Strength];
-        if(!counter) bonus+=Weapon.Power;
-        if(counter && Equipped==Sword.Steel) damage+=6;
-        return (int)Math.Round(damage*(100+bonus)*(critical?1.5:1)/100,MidpointRounding.AwayFromZero);
+        IDamage hit=new BaseDamage(damage);
+        if(counter) hit=new FlatBonus(hit,Weapon.Effect.CounterBonus);
+        hit=new PercentBonus(hit,counter ? MasteryPercent*Stats[(int)Stat.Mastery]
+            : StrengthPercent*Stats[(int)Stat.Strength]+Weapon.Power);
+        if(critical) hit=new CriticalHit(hit);
+        return hit.Roll().Resolve(MidpointRounding.AwayFromZero);
     }
 
     public int Incoming(int damage) =>
-        (int)Math.Round(damage*(100-2*Stats[(int)Stat.Endurance])/100.0,MidpointRounding.AwayFromZero);
+        new PercentBonus(new BaseDamage(damage),-EndurancePercent*Stats[(int)Stat.Endurance])
+            .Roll().Resolve(MidpointRounding.AwayFromZero);
 
     public Rarity Award(int gold)
     {
