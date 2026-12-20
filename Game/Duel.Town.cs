@@ -10,6 +10,7 @@ public partial class Duel
     static string SoundHint => AudioServer.IsBusMute(0)?"F10   Sesi aç":"F10   Sesi kapat";
     Village town;
     int cursor, formation;
+    bool gearMage;  // Ekipman sayfasında Nera'nın asaları mı gösteriliyor?
     string message="";
     readonly Dictionary<string,Texture2D> atlas=new();
     Texture2D[] icons;
@@ -17,6 +18,7 @@ public partial class Duel
     static readonly Sword[] Stock={Sword.Steel,Sword.Moon};
     bool VaultCleared => Array.IndexOf(b.Hero.Owned,Sword.Ember)>=0;
     Sword[] Items => page==Page.Smith?Stock:b.Hero.Owned;
+    int ListLength => gearMage?StaffGear.All.Length:Items.Length;
 
     /// <summary>Harita ve kasaba arayüzü görsellerini yükler.</summary>
     void LoadTownArt()
@@ -37,6 +39,7 @@ public partial class Duel
         page=next;
         paused=false;
         menuCursor=0;
+        gearMage=false;
         formation=0;
         cursor=page==Page.Gear?Array.IndexOf(Items,b.Hero.Equipped):0;
         message="";
@@ -71,6 +74,14 @@ public partial class Duel
             }
             NewDuel(b.Hero,dest);
             Go(Page.Fight);
+            return;
+        }
+        if(gearMage)
+        {
+            b.Hero.VenomStaff=StaffGear.All[cursor].Venom;
+            SaveProgress();
+            PlayCue(1.3f);
+            message="Kuşandın";
             return;
         }
         var id=Items[cursor];
@@ -118,7 +129,8 @@ public partial class Duel
                 else if(p.X<316) Go(Page.Town);
                 else cursor=p.X<607?0:p.X<879?1:2;
             }
-            else if(p.X>=155 && p.X<588 && p.Y>=188 && p.Y<188+Items.Length*78)
+            else if(page==Page.Gear && b.Hero.MageJoined && p.Y<170) SwitchGearCharacter();
+            else if(p.X>=155 && p.X<588 && p.Y>=188 && p.Y<188+ListLength*78)
             {
                 cursor=(int)((p.Y-188)/78);
                 message="";
@@ -144,12 +156,21 @@ public partial class Duel
             if(key==Key.M) OpenTownMenu(3);
             return;
         }
+        if(page==Page.Gear && key==Key.Tab && b.Hero.MageJoined) { SwitchGearCharacter(); return; }
         if(page==Page.Map && cursor==0 && key==Key.G && b.Hero.MageJoined) { formation=(formation+1)%3; return; }
         if(key==Key.Enter || key==Key.KpEnter) { Activate(); return; }
         if(page==Page.Gate) return;
-        int count=page==Page.Map?3:Items.Length;
+        int count=page==Page.Map?3:ListLength;
         int change=key is Key.Up or Key.Left or Key.A?-1:key is Key.Down or Key.Right or Key.D?1:0;
         if(change!=0) {cursor=(cursor+count+change)%count; message="";}
+    }
+
+    /// <summary>Ekipman sayfasında şövalyenin kılıçları ile Nera'nın asaları arasında geçiş yapar.</summary>
+    void SwitchGearCharacter()
+    {
+        gearMage=!gearMage;
+        cursor=gearMage?(b.Hero.VenomStaff?1:0):Array.IndexOf(Items,b.Hero.Equipped);
+        message="";
     }
 
     /// <summary>Kasaba menüsünden seçilen sayfayı açar.</summary>
@@ -222,6 +243,7 @@ public partial class Duel
     /// <summary>Demirci veya envanter listesini ve seçili kılıcın karşılaştırmasını çizer.</summary>
     void DrawGear()
     {
+        if(gearMage) { DrawStaffGear(); return; }
         bool buy=page==Page.Smith;
         var hero=b.Hero;
         Sword id=Items[cursor];
@@ -230,7 +252,7 @@ public partial class Duel
         Color rarity=LootColors[(int)gear.Rarity];
         DrawRect(new Rect2(0,0,1280,720),new Color("080617ad"));
         Panel(115,87,1050,533);
-        Text(buy?"DEMİRCİ":"EKİPMAN",338,147,31,Gold);
+        Text(buy?"DEMİRCİ":hero.MageJoined?"EKİPMAN · ŞÖVALYE":"EKİPMAN",buy||!hero.MageJoined?338:398,147,31,Gold);
         Text($"{hero.Gold} ALTIN",1010,143,21,Gold);
         Text("Kuşanılan   "+hero.Weapon.Name,690,143,19,Paper);
         DrawLine(new(150,166),new(1130,166),Bronze,2);
@@ -266,7 +288,41 @@ public partial class Duel
         string action=hero.Equipped==id?"Kuşanıldı":"ENTER   Kuşan";
         if(buy) action=owned?"Zaten sende":hero.Gold<gear.Price?$"{gear.Price-hero.Gold} altın eksik":$"ENTER   Satın al ve kuşan   ({gear.Price})";
         Banner(message!=""?message:action,871,555,424,true);
-        Text("Yön tuşları   Seç          ENTER   Onayla          ESC   Kasaba",640,666,20,Paper);
+        Text(GearHint,640,666,20,Paper);
+    }
+
+    string GearHint => page==Page.Gear && b.Hero.MageJoined
+        ? "Yön tuşları   Seç        ENTER   Onayla        TAB   Karakter değiştir        ESC   Kasaba"
+        : "Yön tuşları   Seç          ENTER   Onayla          ESC   Kasaba";
+
+    /// <summary>Ekipman sayfasının Nera görünümü: asaların listesi ve seçili asanın bilgisi.</summary>
+    void DrawStaffGear()
+    {
+        var staff=StaffGear.All[cursor];
+        DrawRect(new Rect2(0,0,1280,720),new Color("080617ad"));
+        Panel(115,87,1050,533);
+        Text("EKİPMAN · NERA",398,147,31,Violet);
+        Text("Kuşanılan   "+b.Hero.Staff,900,143,19,Paper);
+        DrawLine(new(150,166),new(1130,166),Bronze,2);
+        for(int i=0;i<StaffGear.All.Length;i++)
+        {
+            int y=188+i*78;
+            var item=StaffGear.All[i];
+            DrawRect(new Rect2(155,y,427,71),new Color(i==cursor?"403046":"211e31"));
+            if(i==cursor) DrawRect(new Rect2(155,y,427,71),Violet,false,2);
+            Text(item.Name,330,y+43,22,item.Venom?new Color("b9ff92"):Ice);
+            Text(b.Hero.VenomStaff==item.Venom?"Kuşanıldı":"",515,y+42,16,Gold);
+        }
+        DrawLine(new(617,187),new(617,579),new("55425c"),2);
+        DrawTextureRectRegion(companion[0],new Rect2(650,180,130,168),
+            new Rect2((int)(clock*8)%8*250+92,56,85,110),new Color(1.7f,1.5f,2));
+        Text(staff.Name,938,235,27,staff.Venom?new Color("b9ff92"):Ice);
+        Text("Nera'nın asası",938,268,18,Violet);
+        Text($"{staff.Heavy}    /    Ay Şifası",871,410,20,Paper);
+        Text("Tut ve bırak    /    2 vuruş, alan + şifa",871,439,17,Steel);
+        Text(staff.Passive,871,482,19,Ice);
+        Banner(message!=""?message:b.Hero.VenomStaff==staff.Venom?"Kuşanıldı":"ENTER   Kuşan",871,555,424,true);
+        Text(GearHint,640,666,20,Paper);
     }
 
     /// <summary>Kule kapısı ekranını çizer.</summary>

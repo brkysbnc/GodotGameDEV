@@ -369,7 +369,7 @@ public partial class Duel : Node2D
             DrawTextureRectRegion(actionBar,new Rect2(x,509,width,175),new Rect2(source,72,span,588));
         Part(52,102,0,296);
         var weapon=b.Hero.Weapon;
-        string[] actions=b.Casting?new[]{b.Hero.VenomStaff?"Zehir Mührü":"Buz Mührü","Ay Şifası","Gece Yarığı"}:new[]{weapon.Heavy,weapon.Chain,"Kül Fırtınası"};
+        string[] actions=b.Casting?new[]{b.Hero.StaffGear.Heavy,"Ay Şifası","Gece Yarığı"}:new[]{weapon.Heavy,weapon.Chain,"Kül Fırtınası"};
         string[] keys={"SPACE","2","3"};
         string[] hints={"Tut ve bırak",b.Casting?"2 kez / Alan + Şifa":$"{b.Beats} kez SPACE",b.Group?"Alan / 100 öfke":"100 öfke"};
         int[] frames={54,67,77};
