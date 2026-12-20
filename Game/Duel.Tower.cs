@@ -101,7 +101,7 @@ public partial class Duel
         mage.Modulate=captive?new Color(.75f,1.1f,1.8f):new Color(1.65f,1.55f,1.95f);
     }
 
-    /// <summary>İki kişilik parti için can ve öfke çubuklarını çizer.</summary>
+    /// <summary>Parti (iki veya üç kişi) için can ve öfke çubuklarını çizer.</summary>
     void PartyHud()
     {
         void Row(int y,Fighter member,string name,int hp,int max,int rage,Color color)
@@ -120,6 +120,8 @@ public partial class Duel
         }
         Row(35,Fighter.Knight,"ŞÖVALYE",b.Hp,b.Hero.MaxHp,b.KnightRage,Gold);
         Row(111,Fighter.Nera,"NERA",b.MageHp,b.MageMaxHp,b.MageRage,Violet);
+        if(b.Member(Fighter.Hunter) is Ally hunter)
+            Row(187,Fighter.Hunter,"ALARA",hunter.Hp,hunter.MaxHp,hunter.Rage,Leaf);
         if(!b.Group) Text($"SV. {b.Hero.Level}   {b.Hero.Xp}/{b.Hero.NextXp} XP",1058,b.Boss?188:165,16,Paper);
     }
 
@@ -128,7 +130,7 @@ public partial class Duel
     {
         if(b.Phase==Phase.Strike && b.Healing>0 && b.Time>=.52f)
         {
-            var p=yard.Camera.UnprojectPosition((b.HealMage?yard.Mage:yard.Hero).Position+Vector3.Up*2.1f);
+            var p=yard.Camera.UnprojectPosition(SpriteOf(b.HealTarget.Id).Position+Vector3.Up*2.1f);
             Text("+"+b.Healing,p.X,p.Y-(b.Time-.52f)*85,28,Ice);
         }
         if(b.MageTarget && b.Attempt==Move.Parry && b.AttemptAge<.39f)
@@ -151,7 +153,7 @@ public partial class Duel
             }
         }
         var origin=yard.Camera.UnprojectPosition(yard.Foe.Position+new Vector3(-1.48f,1.99f,0));
-        var target=yard.Camera.UnprojectPosition(b.MageTarget?new Vector3(-2.77f,1.22f,.43f):new Vector3(-3.35f,1.22f,0));
+        var target=yard.Camera.UnprojectPosition(SupportFront?new Vector3(-2.77f,1.22f,.43f):new Vector3(-3.35f,1.22f,0));
         if(b.Phase==Phase.Enemy)
         {
             float elapsed=b.Time-b.Impact+Battle.Flight;

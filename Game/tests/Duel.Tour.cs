@@ -1,10 +1,22 @@
 using Godot;
 using System;
+using System.Linq;
 
 public partial class Duel
 {
     bool tour;
     int step;
+    const int FacingStep=49;
+
+    /// <summary>Savaşı kusursuz zamanlamayla kendi kendine oynar: öfke dolunca öfke saldırısı, yoksa ağır vuruş, düşmana parry. Savaş bittiyse true döner.</summary>
+    bool AutoFight()
+    {
+        if(b.Phase==Phase.Choose && b.Time>.3f) _Input(new InputEventKey { Keycode=b.Rage>=100?Key.Key3:Key.Space,Pressed=true });
+        if(b.Phase==Phase.Charge && b.Time>=b.Target) CombatInput(false,true);
+        if(b.Phase==Phase.Enemy && b.Move==Move.Miss && b.Time>=b.Impact-.05f) CombatInput(true,false);
+        return Ended;
+    }
+
     /// <summary>"tour" modunda oyunu baştan sona kendi kendine oynatan uçtan uca test.</summary>
     void Tour()
     {
@@ -257,9 +269,84 @@ public partial class Duel
                 GD.Print("Patrol victory and rewards passed");
                 KeyTap(Key.R);
                 break;
+            case 39:
+                NewDuel(new Progress { Level=3, MageJoined=true });
+                Go(Page.Town);
+                KeyTap(Key.M);
+                KeyTap(Key.Tab);
+                if(chapter!=Chapter.Mistwood || MapRegions[0].Encounter!=Encounter.Trail) throw new InvalidOperationException("Forest map failed");
+                break;
+            case 40:
+                Snap("forest-map");
+                KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                if(page!=Page.Map) throw new InvalidOperationException("Locked grove opened");
+                KeyTap(Key.Left);
+                KeyTap(Key.Enter);
+                if(page!=Page.Story || gateLines!=Campaign.MistwoodIntro) throw new InvalidOperationException("Forest intro failed");
+                break;
+            case 41:
+                Snap("forest-story");
+                KeyTap(Key.Enter);
+                if(b.Location!=Encounter.Trail || b.Foes[0].Look!=Creature.Goblin) throw new InvalidOperationException("Trail failed");
+                break;
+            case 42:
+                if(b.Phase==Phase.Enemy && b.Time>.3f) Snap("goblin-attack");
+                if(!AutoFight()) return;
+                if(!b.Won || !b.Hero.Cleared.Contains(Encounter.Trail)) throw new InvalidOperationException("Trail victory failed");
+                KeyTap(Key.R);
+                KeyTap(Key.M);
+                KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                if(b.Location!=Encounter.Grove || page!=Page.Fight) throw new InvalidOperationException("Grove failed");
+                break;
+            case 43:
+                if(b.FoeHealing>0 && b.Phase==Phase.Enemy && b.Time is >.3f and <.35f) Snap("mushroom-heal");
+                if(!AutoFight()) return;
+                if(!b.Won) throw new InvalidOperationException("Grove victory failed");
+                GD.Print("Forest map, intro, trail and grove passed");
+                KeyTap(Key.R);
+                KeyTap(Key.M);
+                KeyTap(Key.Right);
+                KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                if(page!=Page.Story || gateLines!=Campaign.SnareGate) throw new InvalidOperationException("Snare story failed");
+                break;
+            case 44:
+                Snap("snare-story");
+                KeyTap(Key.Enter);
+                if(b.Location!=Encounter.Snare || !yard.Hunter.Visible || b.Party.Length!=2) throw new InvalidOperationException("Captive hunter failed");
+                break;
+            case 45:
+                if(b.Round==1 && b.Phase==Phase.Choose && b.Time>.2f && b.Time<.25f) Snap("snare-fight");
+                if(!AutoFight()) return;
+                if(!b.Won || campaign.Joined!=Fighter.Hunter || !b.Hero.HunterJoined) throw new InvalidOperationException("Rescue failed");
+                break;
+            case 46:
+                Snap("alara-joined");
+                KeyTap(Key.R);
+                KeyTap(Key.M);
+                KeyTap(Key.Enter);
+                if(b.Party.Length!=3 || b.Turn!=Fighter.Hunter) throw new InvalidOperationException("Three-member party failed");
+                break;
+            case 47:
+                if(b.Turn==Fighter.Hunter && b.Phase==Phase.Choose && b.Time>.2f && b.Time<.25f) Snap("hunter-turn");
+                if(b.Turn==Fighter.Hunter && b.Phase==Phase.Strike && b.Time is >.55f and <.6f) Snap("hunter-strike");
+                if(b.Turn==Fighter.Enemy && b.Defender==Fighter.Hunter && b.Phase==Phase.Enemy && b.Time>.4f && b.Time<.45f) Snap("hunter-defend");
+                if(!AutoFight()) return;
+                if(!b.Won) throw new InvalidOperationException("Party of three failed");
+                KeyTap(Key.Tab);
+                KeyTap(Key.Tab);
+                if(statPage!=Fighter.Hunter) throw new InvalidOperationException("Hunter stats page failed");
+                break;
+            case 48:
+                Snap("hunter-stats");
+                GD.Print("Snare rescue, Alara joins, three-member battle and stats passed");
+                KeyTap(Key.R);
+                break;
             default:
                 // Capture both facings at the same idle frame on the temporary hero.
-                int pose=step-39;
+                int pose=step-FacingStep;
                 if(pose>0) Snap($"facing-{(Sword)((pose-1)/2)}-{((pose-1)%2==0?"right":"left")}");
                 if(pose==icons.Length*2) { GetTree().Quit(); return; }
                 b.Hero.Equipped=(Sword)(pose/2);

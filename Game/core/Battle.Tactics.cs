@@ -2,13 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+/// <summary>Düşmanın türü. Sadece hangi görselin kullanılacağını söyler, kuralları etkilemez.</summary>
+public enum Creature { Undead, Goblin, Mushroom, Eye }
+
 /// <summary>
 /// Bir düşman: can, hız, duruş ve durum etkileri (yanma, kanama, zehir, donma, sersemleme).
 /// Plan alanı Strategy desenidir: düşmanın nasıl saldıracağı ona verilen IAttackPlan nesnesine bırakılır.
 /// </summary>
-public sealed class Opponent(string name,int hp,int speed,int guard,IAttackPlan plan)
+public sealed class Opponent(string name,int hp,int speed,int guard,IAttackPlan plan,Creature look=Creature.Undead)
 {
     public readonly string Name=name;
+    public readonly Creature Look=look;
     public readonly int MaxHp=hp, Speed=speed, Guard=guard;
     public readonly IAttackPlan Plan=plan;
     public bool Caster => Plan is CasterPlan;

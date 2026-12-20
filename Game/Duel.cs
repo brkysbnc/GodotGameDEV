@@ -63,6 +63,8 @@ public partial class Duel : Node2D
             town.Build(yard.Hero);
             LoadTownArt();
             LoadMagic();
+            LoadHunter();
+            LoadCreatures();
             weaponView=new RelicPreview { Arena=yard,Town=town };
             AddChild(weaponView);
             Go(tour?Page.Town:Page.Menu);
@@ -84,6 +86,9 @@ public partial class Duel : Node2D
     void NewDuel(Progress hero,Encounter location=Encounter.Cemetery)
     {
         b=new Battle(hero,location);
+        campaign=new Campaign(hero);
+        // Observer: Campaign, Duel'den önce abone olur. Böylece hikâye ilerlemesi kayda dahil edilir.
+        campaign.Track(b);
         yard.SetRoom(location);
         SetupOpponents();
         yard.Armor.SetShaderParameter("edge_tint",hero.Equipped switch {
@@ -92,6 +97,7 @@ public partial class Duel : Node2D
         startGoal=hero.NextXp;
         flash=0;
         mageLead=b.Casting?1:0;
+        hunterLead=b.Turn==Fighter.Hunter?1:0;
         lastBeat=-1;
         b.Finished += OnBattleFinished;
         b.Hit += target => {
@@ -149,7 +155,7 @@ public partial class Duel : Node2D
         if(k.Pressed && k.Keycode==Key.Escape) { Go(Page.Town); return; }
         if(b.Phase==Phase.Choose && k.Pressed)
         {
-            if(k.Keycode==Key.C) ShowStats(b.Casting);
+            if(k.Keycode==Key.C) ShowStats(b.Current.Id);
             if(k.Keycode is Key.Left or Key.A) b.Cycle(-1);
             if(k.Keycode is Key.Right or Key.D) b.Cycle(1);
             if(k.Keycode==Key.Space) b.Select(Move.Heavy);
@@ -177,13 +183,14 @@ public partial class Duel : Node2D
         }
         flash=Math.Max(0,flash-dt);
         if(draft==null || Ended) b.Tick(dt);
-        if(b.HasMage && !Ended && draft==null)
+        if(b.Party.Length>1 && !Ended && draft==null)
         {
-            bool front=b.Casting || b.MageTarget;
+            var front=b.Current.Id;
             if(!b.Cleared && (b.Phase==Phase.Strike && b.Time>.9f ||
                 b.Phase==Phase.Recover && !b.Continues && b.Time>.64f ||
-                b.Phase==Phase.Stagger && b.Time>.38f)) front=b.MageLeadsNext();
-            mageLead=Mathf.MoveToward(mageLead,front?1:0,dt*2.7f);
+                b.Phase==Phase.Stagger && b.Time>.38f)) front=b.LeadsNext();
+            mageLead=Mathf.MoveToward(mageLead,front==Fighter.Nera?1:0,dt*2.7f);
+            hunterLead=Mathf.MoveToward(hunterLead,front==Fighter.Hunter?1:0,dt*2.7f);
         }
         Display();
         QueueRedraw();
@@ -265,7 +272,7 @@ public partial class Duel : Node2D
         PositionOpponents();
         float t=b.Time,x=-3.35f,y=3.35f;
         int h=32+(int)(clock*8)%6, s=0, f=(int)(clock*12)%39;
-        if(b.Phase==Phase.Charge && !b.Casting) h=47+Math.Min(5,(int)(t*12));
+        if(b.Phase==Phase.Charge && b.Turn==Fighter.Knight) h=47+Math.Min(5,(int)(t*12));
         if(b.Phase==Phase.Strike)
         {
             if(b.Move!=Move.Heavy || weaponView==null) x+=4.5f*(Slide(t/.36f)-Slide((t-.87f)/.45f));
@@ -277,7 +284,7 @@ public partial class Duel : Node2D
         {
             float run=b.RunUp;
             float lunge=Slide((t-b.Impact+Swing.Downstroke)/Swing.Downstroke);
-            y-=(b.MageTarget?3.87f:4.45f)*Slide((t+Battle.Approach-run)/Battle.Approach)+.55f*lunge;
+            y-=(SupportFront?3.87f:4.45f)*Slide((t+Battle.Approach-run)/Battle.Approach)+.55f*lunge;
             if(t<run){s=1;f=(int)(t*15)%8;}
             else {s=2;f=AttackFrame(t-run);}
             float age=b.AttemptAge;
@@ -292,7 +299,7 @@ public partial class Duel : Node2D
         if(b.Phase==Phase.Recover)
         {
             float retreat=b.Continues?0:Slide((t-.43f)/.62f);
-            y-=((b.MageTarget?4.42f:5)-.55f*Slide(t/Battle.Recoil))*(1-retreat);
+            y-=((SupportFront?4.42f:5)-.55f*Slide(t/Battle.Recoil))*(1-retreat);
             if(t<.45f) {s=b.Move==Move.Parry?3:2;f=s==3?(int)(t*15):19+(int)(t*19);}
             else {s=1;f=(int)(t*14)%8;}
             float speed=b.Continues?1.85f:1;
@@ -306,23 +313,25 @@ public partial class Duel : Node2D
                 h=124+(int)(u*11);
                 x-=1.25f*MathF.Sin(u*Mathf.Pi);
             }
-            if(b.EnemyHp==0){s=4; f=(int)(t*32);y=b.MageTarget?-1.07f:-1.65f;}
+            if(b.EnemyHp==0){s=4; f=(int)(t*32);y=SupportFront?-1.07f:-1.65f;}
         }
         if(b.Won) { s=4; f=30; }
-        float lead=Slide(mageLead);
-        if(b.Casting || b.MageTarget)
+        float lead=Slide(mageLead), hunt=Slide(hunterLead);
+        if(SupportFront)
         {
             x=-3.35f;
             h=32+(int)(clock*8)%6;
         }
         if(b.Hp>0)
         {
-            x-=1.73f*lead;
-            if(lead is >0 and <1 && h is >=32 and <=37) h=160+(int)(lead*11);
+            // Nera öne çıkınca şövalye geri-sola, Alara öne çıkınca geri-öne çekilir.
+            x-=1.73f*lead+1.95f*hunt;
+            float step=Math.Max(lead,hunt);
+            if(step is >0 and <1 && h is >=32 and <=37) h=160+(int)(step*11);
         }
-        if(b.Hp==0) h=b.Phase==Phase.Recover && !b.MageTarget?291+Math.Min(8,(int)(t*11)):299;
+        if(b.Hp==0) h=b.Phase==Phase.Recover && !SupportFront?291+Math.Min(8,(int)(t*11)):299;
         var reach=Reach();
-        yard.Hero.Position=new Vector3(x,0,b.Hp>0?-1.45f*lead:0)+(b.Casting?Vector3.Zero:reach);
+        yard.Hero.Position=new Vector3(x,0,b.Hp>0?-1.45f*lead+.95f*hunt:0)+(b.Turn==Fighter.Knight?reach:Vector3.Zero);
         var home=Home(b.TargetIndex);
         float travel=b.Phase==Phase.Enemy?Slide((t+Battle.Approach-b.RunUp)/Battle.Approach):
             b.Phase==Phase.Recover?(b.Continues?1:1-Slide((t-.43f)/.62f)):0;
@@ -331,9 +340,10 @@ public partial class Duel : Node2D
         yard.Hero.RegionRect=new(h%18*144+1,h/18*64+1,142,62);
         yard.Foe.Texture=enemy[s];
         yard.Foe.RegionRect=new(192*Math.Min(f,enemy[s].GetWidth()/192-1),0,192,112);
+        if(b.Foe.Look!=Creature.Undead) CreaturePose(yard.Foe,b.Foe.Look,s,f);
         if(b.Spellcaster) KeeperPose();
         if(b.Foe.Broken && b.EnemyHp>0) FallenPose(yard.Foe,b.Foe);
-        if(!preview) MagePose(lead);
+        if(!preview) { MagePose(lead); HunterPose(hunt); }
         float shake=Math.Max(0,flash-.33f);
         yard.Camera.Position=new(shake*MathF.Sin(clock*155),3.4f+shake*.45f*MathF.Cos(clock*103),11);
         yard.Camera.Size=Mathf.Lerp(yard.Camera.Size,b.Phase is Phase.Enemy or Phase.Strike || b.Phase==Phase.Recover && b.Continues?7.25f:8,.08f);
@@ -369,9 +379,12 @@ public partial class Duel : Node2D
             DrawTextureRectRegion(actionBar,new Rect2(x,509,width,175),new Rect2(source,72,span,588));
         Part(52,102,0,296);
         var weapon=b.Hero.Weapon;
-        string[] actions=b.Casting?new[]{b.Hero.StaffGear.Heavy,"Ay Şifası","Gece Yarığı"}:new[]{weapon.Heavy,weapon.Chain,"Kül Fırtınası"};
+        bool hunter=b.Turn==Fighter.Hunter;
+        string[] actions=hunter?new[]{"Delici Mızrak","Mızrak Yağmuru","Avcı Kapanı"}
+            :b.Casting?new[]{b.Hero.StaffGear.Heavy,"Ay Şifası","Gece Yarığı"}:new[]{weapon.Heavy,weapon.Chain,"Kül Fırtınası"};
         string[] keys={"SPACE","2","3"};
-        string[] hints={"Tut ve bırak",b.Casting?"2 kez / Alan + Şifa":$"{b.Beats} kez SPACE",b.Group?"Alan / 100 öfke":"100 öfke"};
+        string[] hints={"Tut ve bırak",hunter?$"{b.Beats} kez / Alan":b.Casting?"2 kez / Alan + Şifa":$"{b.Beats} kez SPACE",
+            hunter?"İz / 100 öfke":b.Group?"Alan / 100 öfke":"100 öfke"};
         int[] frames={54,67,77};
         for(int i=0;i<3;i++)
         {
@@ -380,7 +393,8 @@ public partial class Duel : Node2D
             if(i<2) Part(x+288,42,i==0?510:760,90);
             bool ready=i!=2||b.Rage==100;
             int frame=frames[i];
-            if(b.Casting)
+            if(hunter) HunterIcon(i,new Rect2(x+13,552,74,56),ready);
+            else if(b.Casting)
                 DrawTextureRectRegion(companion[i==0?2:3],new Rect2(x+13,552,74,56),new Rect2((i+3)*250+64,65,149,113),ready?Colors.White:Colors.Gray);
             else DrawTextureRectRegion(yard.Hero.Texture,new Rect2(x+9,562,78,45),
                 new Rect2(frame%18*144+(i==1?14:38),frame/18*64+21,72,42),ready?Colors.White:Colors.Gray);
@@ -415,7 +429,7 @@ public partial class Duel : Node2D
         if(b.HasMage) PartyHud();
         else Bar(15,"KARA ŞÖVALYE",b.Hp,b.Hero.MaxHp,false);
         Bar(845,b.Foe.Name,b.EnemyHp,b.EnemyMax,true);
-        Text(b.Tower?"BÜYÜCÜ KULESİ":b.Boss?"KOR MAHZENİ":"KÜL MEZARLIĞI",640,57,30,Gold);
+        Text(RoomTitle,640,57,30,Gold);
         Text("TUR  "+b.Round,640,86,19,Paper);
         DrawOrder();
         if(b.Boss && b.EnemyHp>0)
@@ -449,7 +463,7 @@ public partial class Duel : Node2D
         DrawMagic();
         if(flash>0)
         {
-            var p=yard.Camera.UnprojectPosition((enemyHit?yard.Foe:b.MageTarget?yard.Mage:yard.Hero).Position+Vector3.Up*1.5f);
+            var p=yard.Camera.UnprojectPosition((enemyHit?yard.Foe:SpriteOf(b.Current.Id)).Position+Vector3.Up*1.5f);
             if(b.Damage>0) Text("-"+b.Damage,p.X,p.Y-105+(int)(flash*90),48,enemyHit?Gold:new("ff8773"));
             for(int i=0;i<20 && b.Damage>0;i++){
                 Vector2 v=Vector2.Right.Rotated(i*2.4f);
@@ -459,9 +473,9 @@ public partial class Duel : Node2D
         if(b.Phase==Phase.Choose)
         {
             Actions();
-            if(b.HasMage)
-                Text(b.Casting?"NERA   /   "+b.Hero.Staff:"ŞÖVALYE   /   "+b.Hero.Weapon.Name,640,519,20,b.Casting?Violet:Gold);
-            int available=b.Casting?b.Hero.Nera.Points:b.Hero.Points;
+            if(b.Party.Length>1)
+                Text(NameOf(b.Turn)+"   /   "+(b.Turn==Fighter.Hunter?"Avcı mızrağı":b.Casting?b.Hero.Staff:b.Hero.Weapon.Name),640,519,20,ColorOf(b.Turn));
+            int available=MemberOf(b.Turn).Points;
             string points=available>0?$" (+{available})":"";
             Text($"C   Karakter{points}      R   Yeniden başlat      ESC   Kasaba      {SoundHint}",640,697,19,available>0?Gold:new("c0bdd0"));
         }

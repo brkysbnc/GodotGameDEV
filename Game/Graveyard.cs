@@ -1,7 +1,7 @@
 using Godot;
 using System;
 
-/// <summary>Savaş arenası (3D sahne). Mezarlık, mahzen ve kule odalarını kurar. Sadece görüntüden sorumludur.</summary>
+/// <summary>Savaş arenası (3D sahne). Mezarlık, mahzen, kule ve orman odalarını kurar. Sadece görüntüden sorumludur.</summary>
 public partial class Graveyard : Node3D
 {
     public ShaderMaterial Armor {get;private set;}
@@ -11,8 +11,12 @@ public partial class Graveyard : Node3D
     public Sprite3D Foe {get;private set;}
     /// <summary>Kameranın ve animasyonların takip edeceği düşman sprite'ını seçer.</summary>
     public void FocusFoe(int index) => Foe=Rivals[index];
-    readonly Node3D cemetery=new(), vault=new(), tower=new();
+    readonly Node3D cemetery=new(), vault=new(), tower=new(), forest=new();
     public readonly Sprite3D Mage=Fighter(.0405f,false);
+    public readonly Sprite3D Hunter=Fighter(.072f,false);
+    /// <summary>Avcı Kapanı'nda Alara'yı tutan ağ. Sadece kurtarma savaşında görünür.</summary>
+    public readonly Node3D Net=new() { Visible=false };
+    public static readonly Vector3 CaptiveSpot=new(-.55f,.18f,-1.7f);
     readonly Random random = new(14);
     static Sprite3D Fighter(float size,bool flip) => new() { PixelSize=size, FlipH=flip, RegionEnabled=true, TextureFilter=BaseMaterial3D.TextureFilterEnum.Nearest, Billboard=BaseMaterial3D.BillboardModeEnum.Enabled, Offset=flip?new(-38,52):new(0,31), RenderPriority=5 };
     /// <summary>Kamerayı, ışıkları, karakter sprite'larını ve odaları oluşturur.</summary>
@@ -38,6 +42,8 @@ public partial class Graveyard : Node3D
         tower.Hide();
         AddChild(vault);
         vault.Hide();
+        AddChild(forest);
+        forest.Hide();
         Prop("crypt",0,-6,4);
         for(int i=-12;i<=12;i++)
         {
@@ -70,6 +76,9 @@ public partial class Graveyard : Node3D
         Mage.Offset=new(0,42);
         Mage.Visible=false;
         AddChild(Mage);
+        Hunter.Offset=new(-2,22);
+        Hunter.Visible=false;
+        AddChild(Hunter);
         Hero.Texture=GD.Load<Texture2D>("res://art/Knight.png");
         Hero.MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
@@ -89,7 +98,7 @@ void fragment() {
 }" } };
         Armor=(ShaderMaterial)Hero.MaterialOverride;
         Armor.SetShaderParameter("sheet", Hero.Texture);
-        foreach(var fighter in new[]{Hero,Foe,Rivals[1],Rivals[2],Mage})
+        foreach(var fighter in new[]{Hero,Foe,Rivals[1],Rivals[2],Mage,Hunter})
             fighter.AddChild(new MeshInstance3D { Position=new(0,.008f,0), Scale=new(1,1,.51f),
                 Mesh=new CylinderMesh {TopRadius=.89f,BottomRadius=.89f,Height=.009f},
                 MaterialOverride=new StandardMaterial3D { AlbedoColor=new("080912"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded } });
@@ -100,7 +109,9 @@ void fragment() {
         cemetery.Visible=location is Encounter.Cemetery or Encounter.Patrol or Encounter.Raid;
         vault.Visible=location==Encounter.Vault;
         tower.Visible=location==Encounter.Tower;
+        forest.Visible=location is Encounter.Trail or Encounter.Grove or Encounter.Snare;
         if(tower.Visible && tower.GetChildCount()==0) BuildTower();
+        if(forest.Visible && forest.GetChildCount()==0) BuildForest();
         if(!vault.Visible || vault.GetChildCount()>0) return;
         for(int i=-4;i<=4;i++)
         {
@@ -165,18 +176,40 @@ void fragment() {
                 Position=new(0,.04f,-2.45f),MaterialOverride=glow});
     }
 
-    /// <summary>Mezarlığa bir 3D dekor nesnesi ekler.</summary>
-    void Prop(string name,float x,float z,float scale)
+    /// <summary>Sisli Orman odasını kurar: sık çamlar, kayalar, yeşil sis ışıkları ve Alara'nın ağı.</summary>
+    void BuildForest()
+    {
+        var rng=new Random(7);
+        for(int row=0;row<3;row++)
+        for(int i=-11;i<=11;i++)
+            Prop((i+row)%2==0?"pine":"pine-crooked",i*1.2f+row*.5f,-4.5f-row*2.6f-(float)rng.NextDouble(),2.4f+row+rng.Next(2),forest,"35583f");
+        foreach(int side in new[]{-1,1})
+        {
+            Prop("rocks",side*5.4f,1.8f,1.9f,forest,"6f7a66");
+            Prop("rocks",side*6.6f,-1.6f,1.3f,forest,"6f7a66");
+            Prop("pine",side*7.2f,.6f,3.4f,forest,"2f4d39");
+            forest.AddChild(new OmniLight3D { Position=new(side*3.2f,2.4f,-2.4f),LightColor=new("9cf0a6"),LightEnergy=1.9f,OmniRange=4.2f });
+        }
+        forest.AddChild(new OmniLight3D { Position=new(0,3,-5),LightColor=new("b8ffd2"),LightEnergy=2.4f,OmniRange=6 });
+        var rope=new StandardMaterial3D { AlbedoColor=new("c9b48a"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
+        forest.AddChild(Net);
+        for(int i=0;i<3;i++)
+            Net.AddChild(new MeshInstance3D { Mesh=new TorusMesh {InnerRadius=.62f+i*.1f,OuterRadius=.65f+i*.1f},
+                Position=CaptiveSpot+new Vector3(0,.95f+i*.32f,.15f),RotationDegrees=new(90,0,0),MaterialOverride=rope });
+    }
+
+    /// <summary>Bir odaya 3D dekor nesnesi ekler. Renk verilmezse mezarlık tonlarını kullanır.</summary>
+    void Prop(string name,float x,float z,float scale,Node3D room=null,string tint=null)
     {
         var node=GD.Load<PackedScene>("res://art/"+name+".glb").Instantiate<Node3D>();
-        node.Position=new(x,0,z); node.Scale=Vector3.One*scale; cemetery.AddChild(node);
+        node.Position=new(x,0,z); node.Scale=Vector3.One*scale; (room??cemetery).AddChild(node);
         foreach(var child in node.FindChildren("*","MeshInstance3D",true,false))
         {
             var mesh=(MeshInstance3D)child;
             if(mesh.GetActiveMaterial(0) is StandardMaterial3D mat)
             {
                 var shaded=(StandardMaterial3D)mat.Duplicate();
-                shaded.AlbedoColor=name.StartsWith("pine")?new("444169"):new("9993a0");
+                shaded.AlbedoColor=tint!=null?new(tint):name.StartsWith("pine")?new("444169"):new("9993a0");
                 mesh.MaterialOverride=shaded;
             }
         }

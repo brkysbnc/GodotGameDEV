@@ -1,11 +1,12 @@
 using Godot;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 
 /// <summary>Duel'in kasaba, demirci, envanter ve harita kısmı.</summary>
 public partial class Duel
 {
-    enum Page { Fight, Town, Smith, Gear, Map, Gate, Menu }
+    enum Page { Fight, Town, Smith, Gear, Map, Gate, Story, Menu }
     Page page;
     static string SoundHint => AudioServer.IsBusMute(0)?"F10   Sesi aç":"F10   Sesi kapat";
     Village town;
@@ -41,7 +42,7 @@ public partial class Duel
         menuCursor=0;
         gearMage=false;
         formation=0;
-        cursor=page==Page.Gear?Array.IndexOf(Items,b.Hero.Equipped):0;
+        if(page!=Page.Story) cursor=page==Page.Gear?Array.IndexOf(Items,b.Hero.Equipped):0;
         message="";
         draft=null;
         town.Visible=page!=Page.Fight;
@@ -61,9 +62,19 @@ public partial class Duel
     /// <summary>Seçili menü öğesini çalıştırır: haritada savaş başlatır, demircide satın alır, envanterde kuşanır.</summary>
     void Activate()
     {
+        if(page==Page.Map && chapter!=Chapter.AshPass || page==Page.Story)
+        {
+            var region=MapRegions[cursor];
+            if(!campaign.IsOpen(region)) return;
+            gateLines=StoryBefore(region.Encounter);
+            if(page==Page.Map && gateLines!=null) { Go(Page.Story); return; }
+            NewDuel(b.Hero,region.Encounter);
+            Go(Page.Fight);
+            return;
+        }
         if(page==Page.Map || page==Page.Gate)
         {
-            var dest=page==Page.Gate?Encounter.Tower:(Encounter)cursor;
+            var dest=page==Page.Gate?Encounter.Tower:MapRegions[cursor].Encounter;
             if(dest==Encounter.Cemetery && b.Hero.MageJoined && formation>0)
                 dest=formation==1?Encounter.Patrol:Encounter.Raid;
             if(dest==Encounter.Vault && VaultCleared) return;
@@ -121,10 +132,15 @@ public partial class Duel
                 if(p.Y>620) { Go(Page.Map); cursor=2; }
                 else if(p.Y>490) Activate();
             }
+            else if(page==Page.Story)
+            {
+                if(p.Y>620) BackToMap();
+                else if(p.Y>490) Activate();
+            }
             else if(p.Y>620) Go(Page.Town);
             else if(page==Page.Map)
             {
-                if(cursor==0 && b.Hero.MageJoined && new Rect2(304,395,322,45).HasPoint(p)) formation=(formation+1)%3;
+                if(chapter==Chapter.AshPass && cursor==0 && b.Hero.MageJoined && new Rect2(304,395,322,45).HasPoint(p)) formation=(formation+1)%3;
                 else if(p.Y>=493) Activate();
                 else if(p.X<316) Go(Page.Town);
                 else cursor=p.X<607?0:p.X<879?1:2;
@@ -144,6 +160,7 @@ public partial class Duel
         {
             if(page==Page.Town) OpenPauseMenu();
             else if(page==Page.Gate) { Go(Page.Map); cursor=2; }
+            else if(page==Page.Story) BackToMap();
             else Go(Page.Town);
             return;
         }
@@ -157,10 +174,11 @@ public partial class Duel
             return;
         }
         if(page==Page.Gear && key==Key.Tab && b.Hero.MageJoined) { SwitchGearCharacter(); return; }
-        if(page==Page.Map && cursor==0 && key==Key.G && b.Hero.MageJoined) { formation=(formation+1)%3; return; }
+        if(page==Page.Map && chapter==Chapter.AshPass && cursor==0 && key==Key.G && b.Hero.MageJoined) { formation=(formation+1)%3; return; }
+        if(page==Page.Map && key==Key.Tab) { NextChapter(); return; }
         if(key==Key.Enter || key==Key.KpEnter) { Activate(); return; }
-        if(page==Page.Gate) return;
-        int count=page==Page.Map?3:ListLength;
+        if(page is Page.Gate or Page.Story) return;
+        int count=page==Page.Map?MapRegions.Length:ListLength;
         int change=key is Key.Up or Key.Left or Key.A?-1:key is Key.Down or Key.Right or Key.D?1:0;
         if(change!=0) {cursor=(cursor+count+change)%count; message="";}
     }
@@ -196,6 +214,7 @@ public partial class Duel
         if(draft!=null) StatHud();
         else if(page==Page.Map) DrawMap();
         else if(page==Page.Gate) TowerGate();
+        else if(page==Page.Story) StoryGate();
         else if(page!=Page.Town) DrawGear();
         else
         {
@@ -208,7 +227,8 @@ public partial class Duel
             Text("KARA YEMİN    v0.6",640,83,16,Paper);
             Text($"SV. {b.Hero.Level}    {b.Hero.Weapon.Name}",174,53,21,Paper);
             Text($"{b.Hero.Gold} ALTIN",1130,53,21,Gold);
-            Text(b.Hero.MageJoined?"Ekip   2 / 4   ·   Nera":b.Hero.TowerOpen?"Yeni görev   Büyücü Kulesi":"Görev   Kemik Bekçisi",1050,87,17,b.Hero.MageJoined?Violet:Ice);
+            Text(b.Hero.HunterJoined?"Ekip   3 / 4   ·   Nera, Alara":b.Hero.MageJoined?(b.Hero.Cleared.Contains(Encounter.Trail)?"Ekip   2 / 4   ·   Nera":"Yeni bölüm   Sisli Orman"):b.Hero.TowerOpen?"Yeni görev   Büyücü Kulesi":"Görev   Kemik Bekçisi",
+                1050,87,17,b.Hero.HunterJoined?Leaf:b.Hero.MageJoined?Violet:Ice);
             foreach(int side in new[]{-1,1})
             {
                 var p=town.Camera.UnprojectPosition(new(side*4,2.9f,-1.45f));
@@ -325,6 +345,14 @@ public partial class Duel
         Text(GearHint,640,666,20,Paper);
     }
 
+    /// <summary>Hikâye ekranından haritaya, aynı bölge seçili olarak döner.</summary>
+    void BackToMap()
+    {
+        int keep=cursor;
+        Go(Page.Map);
+        cursor=keep;
+    }
+
     /// <summary>Kule kapısı ekranını çizer.</summary>
     void TowerGate()
     {
@@ -360,6 +388,14 @@ public partial class Duel
         Stamp("compass",176,163,133,.76f);
         for(int i=0;i<17;i++) Stamp(i%2==0?"mount4":"mount1",295+i*48,164+MathF.Sin(i*.65f)*36,93+i%4*15,.56f);
         for(int i=0;i<43;i++) Stamp(i%3==1?"tree4 solid":"pine1 solid",107+i*25,452+MathF.Sin(i*.47f)*24,45+i%5*6,.73f);
+        if(campaign.Unlocked(Chapter.Mistwood))
+            Banner("TAB   "+(chapter==Chapter.AshPass?"Sisli Orman":"Kül Geçidi"),1080,84,250,false);
+        if(chapter!=Chapter.AshPass)
+        {
+            DrawForestMap();
+            Banner("Yön tuşları   Bölge seç      ESC   Kasaba",640,666,516,false);
+            return;
+        }
         DrawDashedLine(new(192,331),new(467,287),Ink,4,14);
         DrawDashedLine(new(467,287),new(753,357),Ink,4,14);
         DrawDashedLine(new(467,287),new(1020,266),Ink,4,14);

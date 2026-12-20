@@ -172,9 +172,10 @@ public partial class RelicPreview : Node2D
         camera=inTown?Town.Camera:Arena.Camera;
         left=actor.FlipH;
         equipped=battle.Hero.Equipped==Sword.Ember?null:icon;
-        bool heavy=!inTown && !battle.Casting && battle.Phase==Phase.Strike && battle.Move==Move.Heavy;
-        bool charging=!inTown && !battle.Casting && battle.Phase==Phase.Charge;
-        skill=!inTown && battle.Hp>0 && !battle.Casting && !battle.MageTarget && (
+        bool knight=battle.Current.Id==Fighter.Knight;
+        bool heavy=!inTown && knight && battle.Phase==Phase.Strike && battle.Move==Move.Heavy;
+        bool charging=!inTown && knight && battle.Phase==Phase.Charge;
+        skill=!inTown && battle.Hp>0 && knight && (
             battle.Phase==Phase.Strike && battle.Move!=Move.Heavy && battle.Time is >=.24f and <.96f ||
             battle.Phase==Phase.Recover && battle.Move==Move.Parry && battle.Time<(battle.Continues?.29f:.55f) ||
             battle.Phase==Phase.Enemy && battle.Attempt==Move.Parry && battle.AttemptAge<.41f);

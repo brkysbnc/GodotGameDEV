@@ -165,6 +165,9 @@ public static class PartyFactory
 {
     static readonly MoveKit Knight = new KnightKit(), Nera = new NeraKit(), Hunter = new HunterKit();
 
+    /// <summary>Karakterin hamle setini döndürür (karakter ekranı hız ve can önizlemesi için).</summary>
+    public static MoveKit KitOf(Fighter id) => id switch { Fighter.Nera => Nera, Fighter.Hunter => Hunter, _ => Knight };
+
     /// <summary>Parti üyelerini sıra slotu düzeninde (0 şövalye, sonra katılanlar) ve tam canla üretir.</summary>
     public static Ally[] Create(Progress hero)
     {

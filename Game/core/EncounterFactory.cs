@@ -14,10 +14,10 @@ public static class EncounterFactory
         Encounter.Raid => [new("KALKAN", 188, 9, 80, Melee), new("AKINCI", 146, 13, 60, Melee),
             new("KÂHİN", 155, 11, 65, Caster)],
         // Bölüm 2: Sisli Orman. Goblinler hızlı ama kırılgan, mantar arkadaşlarını iyileştirir.
-        Encounter.Trail => [new("GOBLİN", 150, 15, 55, Melee), new("GOBLİN", 150, 15, 55, Melee)],
-        Encounter.Grove => [new("GOBLİN", 160, 15, 60, Melee), new("MANTAR", 210, 8, 85, Healer)],
-        Encounter.Snare => [new("GOBLİN", 165, 15, 60, Melee), new("UÇAN GÖZ", 135, 17, 45, Melee),
-            new("MANTAR", 220, 8, 90, Healer)],
+        Encounter.Trail => [new("GOBLİN", 150, 15, 55, Melee, Creature.Goblin), new("GOBLİN", 150, 15, 55, Melee, Creature.Goblin)],
+        Encounter.Grove => [new("GOBLİN", 160, 15, 60, Melee, Creature.Goblin), new("MANTAR", 210, 8, 85, Healer, Creature.Mushroom)],
+        Encounter.Snare => [new("GOBLİN", 165, 15, 60, Melee, Creature.Goblin), new("UÇAN GÖZ", 135, 17, 45, Melee, Creature.Eye),
+            new("MANTAR", 220, 8, 90, Healer, Creature.Mushroom)],
         _ => [new("KEMİK BEKÇİSİ", Battle.MaxEnemy, 10, 135, Melee)]
     };
 }
