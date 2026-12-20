@@ -5,7 +5,7 @@ using System.Collections.Generic;
 /// <summary>Duel'in kasaba, demirci, envanter ve harita kısmı.</summary>
 public partial class Duel
 {
-    enum Page { Fight, Town, Smith, Gear, Map, Gate }
+    enum Page { Fight, Town, Smith, Gear, Map, Gate, Menu }
     Page page;
     static string SoundHint => AudioServer.IsBusMute(0)?"F10   Sesi aç":"F10   Sesi kapat";
     Village town;
@@ -35,6 +35,8 @@ public partial class Duel
     void Go(Page next)
     {
         page=next;
+        paused=false;
+        menuCursor=0;
         formation=0;
         cursor=page==Page.Gear?Array.IndexOf(Items,b.Hero.Equipped):0;
         message="";
@@ -128,7 +130,7 @@ public partial class Duel
         var key=k.Keycode;
         if(key==Key.Escape)
         {
-            if(page==Page.Town) GetTree().Quit();
+            if(page==Page.Town) OpenPauseMenu();
             else if(page==Page.Gate) { Go(Page.Map); cursor=2; }
             else Go(Page.Town);
             return;
@@ -169,6 +171,7 @@ public partial class Duel
     /// <summary>Açık olan kasaba sayfasını çizer.</summary>
     void DrawTown()
     {
+        if(page==Page.Menu) return;
         if(draft!=null) StatHud();
         else if(page==Page.Map) DrawMap();
         else if(page==Page.Gate) TowerGate();
@@ -201,7 +204,7 @@ public partial class Duel
             int available=b.Hero.Points+(b.Hero.Nera?.Points??0);
             string[] labels={"B   Demirci","I   Ekipman","C   Karakter"+(available>0?" +"+available:""),"M   Harita"};
             for(int i=0;i<4;i++) Banner(labels[i],235+i*270,635,244,i==3);
-            Text($"A / D   Yürü        E   Etkileşim        {SoundHint}        ESC   Çıkış",640,692,18,Paper);
+            Text($"A / D   Yürü        E   Etkileşim        {SoundHint}        ESC   Menü",640,692,18,Paper);
         }
         if(saveError!="") Text(saveError,640,591,17,new("ff8773"));
     }
