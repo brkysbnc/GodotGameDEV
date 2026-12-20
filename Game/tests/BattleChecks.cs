@@ -2,13 +2,16 @@ using System;
 using System.IO;
 using System.Linq;
 
+/// <summary>Savaş kurallarının testleri. Godot'u "-- test" argümanıyla açınca çalışır.</summary>
 public static class BattleChecks
 {
+    /// <summary>Koşul sağlanmazsa testi verilen sebeple düşürür.</summary>
     static void Check(bool pass, string reason)
     {
         if (!pass) throw new Exception(reason);
     }
 
+    /// <summary>Testlerde bir ağır vuruş veya seriyi kusursuz zamanlamayla yapar.</summary>
     static void Attack(Battle b, bool chain=false)
     {
         b.Select(chain ? Move.Chain : Move.Heavy);
@@ -19,6 +22,7 @@ public static class BattleChecks
         b.Tick(.8f);
     }
 
+    /// <summary>Grup savaşı, sıra, hedef ve durum etkisi testleri.</summary>
     static void Tactics()
     {
         var team=new Progress { MageJoined=true, Nera=new Member { Level=3, Stats=[0,0,0,0,0,3] } };
@@ -66,6 +70,7 @@ public static class BattleChecks
         Check(burn.Won && burn.Hero.Gold==burn.GoldEarned,"Burn victory rewarded");
     }
 
+    /// <summary>Bütün testleri çalıştırır.</summary>
     public static void Run()
     {
         RelicPreview.CheckSwing();

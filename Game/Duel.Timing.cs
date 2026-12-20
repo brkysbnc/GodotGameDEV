@@ -1,6 +1,7 @@
 using Godot;
 using System;
 
+/// <summary>Duel'in zamanlama göstergeleri kısmı.</summary>
 public partial class Duel
 {
     static readonly Color Violet=new("be94ff"), Steel=new("928b9e"), Bronze=new("885840");
@@ -9,6 +10,7 @@ public partial class Duel
 
     const float ChargeRadius=54, BeatRadius=43, Overlap=.24f;
 
+    /// <summary>Zamanlama halkasının ekrandaki merkezini hesaplar.</summary>
     Vector2 TargetCenter(int beat)
     {
         var feet=yard.Camera.UnprojectPosition(yard.Foe.Position).Round();
@@ -22,6 +24,7 @@ public partial class Duel
         return new(Math.Clamp(p.X,95,1185),Math.Clamp(p.Y,198,612));
     }
 
+    /// <summary>İyi zamanlanmış vuruştan sonra kısa bir parlama efekti çizer.</summary>
     void TimingBurst()
     {
         float t=(clock-lastBeat)/.28f;
@@ -38,6 +41,7 @@ public partial class Duel
         }
     }
 
+    /// <summary>Elmas biçimli bir süs çizer.</summary>
     void Gem(Vector2 p,float r,Color color)
     {
         if(r<1) return;
@@ -48,11 +52,13 @@ public partial class Duel
         DrawColoredPolygon(new[]{top,left,p},color.Lightened(.6f));
     }
 
+    /// <summary>Halka çizer.</summary>
     void Ring(Vector2 p,float r,Color color,float width)
     {
         DrawArc(p,r,0,Mathf.Tau,64,color,width);
     }
 
+    /// <summary>Ağır vuruş veya seri sırasında zamanlama halkalarını çizer.</summary>
     void TimingHud()
     {
         bool chain=b.Phase==Phase.Combo;
@@ -66,6 +72,7 @@ public partial class Duel
         TargetRing(chain?b.Hits:-1,remaining,false);
     }
 
+    /// <summary>Tek bir zamanlama halkasını, hedef ana kalan süreye göre küçülerek çizer.</summary>
     void TargetRing(int beat,float remaining,bool upcoming)
     {
         bool chain=beat>=0;

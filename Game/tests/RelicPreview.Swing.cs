@@ -10,6 +10,7 @@ public partial class RelicPreview
     }
     Arm arm;
 
+    /// <summary>Ağır vuruşun iniş hareketindeki kol pozunu hesaplar.</summary>
     static Arm Downstroke(float phase)
     {
         float u=Math.Clamp(phase,0,1);
@@ -24,12 +25,14 @@ public partial class RelicPreview
         return new(shoulder,elbow,elbow+Forearm(turn),lean);
     }
 
+    /// <summary>Vuruş sırasında öne atılma miktarı.</summary>
     static float Lunge(float t) => Mathf.SmoothStep(SwingStart,Contact,t)*.46f;
 
     Move technique;
     int cuts;
     float motion;
     Color edge;
+    /// <summary>Seri ve öfke saldırılarında kılıcın pozunu ayarlar.</summary>
     void SkillPose(Battle b)
     {
         technique=b.Phase==Phase.Strike?b.Move:Move.Parry;
@@ -45,6 +48,7 @@ public partial class RelicPreview
         QueueRedraw();
     }
 
+    /// <summary>Hamleye ve vuruş sayısına göre kol pozunu hesaplar.</summary>
     static Arm SkillArm(Move move,int count,float u)
     {
         float progress=Mathf.SmoothStep(.08f,.84f,u);
@@ -70,6 +74,7 @@ public partial class RelicPreview
     static readonly Color[] Fire={Colors.Transparent,new("bd2317"),new("f04613"),new("ff8116"),new("ffb52a"),new("ffdf46"),new("fff5a0")};
     readonly int[,] heatMap=new int[80,144];
 
+    /// <summary>Kılıcın arkasında bıraktığı izi çizer.</summary>
     void DrawWake()
     {
         // Keep the fire on the knight's pixel grid, fixed to the ground during the step.
@@ -150,6 +155,7 @@ public partial class RelicPreview
         }
     }
 
+    /// <summary>Vuruş pozlarının doğru olduğunu kontrol eden test.</summary>
     public static void CheckSwing()
     {
         foreach(int i in new[]{8,9})
@@ -179,6 +185,7 @@ public partial class RelicPreview
         GD.Print("Heavy, series, fury and parry poses passed");
     }
 
+    /// <summary>Vuruş sırasında kol ve gövdeyi çizer.</summary>
     // Intermediate silhouettes between the sheet's raised and kneeling poses.
     void DrawSwingBody()
     {

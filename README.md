@@ -28,6 +28,6 @@ Aşağıdaki adımlar projeyi Godot editöründe açacak ekip üyeleri içindir.
 
 Depo kökünde PowerShell ile `.\Kurulum.ps1` çalıştır. Betik eksik görselleri yerleştirir, C# projesini derler ve Godot kaynaklarını içe aktarır. Ardından `OYNA.cmd` ile oyunu başlat. Ses için F10’a bas. Düzenlemek için .NET editöründe `Game/project.godot` dosyasını aç.
 
-[Kontroller ve kaynaklar](Game/docs/KAYNAKLAR.md) · [Tasarım desenleri](Game/docs/PATTERNS.md)
+[Kontroller ve kaynaklar](Game/docs/KAYNAKLAR.md) · [Mimari](Game/docs/MIMARI.md) · [Tasarım desenleri](Game/docs/PATTERNS.md)
 
 [Amanz’ın Fantasy Map Assets Pack Lite](https://amanz.itch.io/fantasy-map-assets-pack-lite) görselleri [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) kapsamında, değişiklik yapılmadan projeye eklendi. Oyunda ölçeklenip birleştiriliyorlar. [Mattz Art demircisi](https://xzany.itch.io/npc-characters-2d-pixel-art) bu projenin parçasıdır. Üçüncü taraf içeriklerin kendi lisansları geçerlidir. Yerel paketleri, oyun kayıtlarını ve derleme çıktılarını Git’e ekleme.

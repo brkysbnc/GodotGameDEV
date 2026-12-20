@@ -1,11 +1,14 @@
 using Godot;
 using System;
 
+/// <summary>Duel'in grup savaşı kısmı: düşman yerleşimi, hedef ve sıra göstergesi.</summary>
 public partial class Duel
 {
+    /// <summary>Düşmanın arenadaki bekleme noktası.</summary>
     Vector3 Home(int i) => !b.Group?new(3.35f,0,0):i switch {
         0=>new(1.62f,0,.72f),1=>new(3.48f,0,-1.15f),_=>new(5.26f,0,.32f) };
 
+    /// <summary>Grup savaşında şövalyenin hedefe doğru ne kadar ilerleyeceği.</summary>
     Vector3 Reach()
     {
         if(!b.Group || b.Phase!=Phase.Strike) return Vector3.Zero;
@@ -13,6 +16,7 @@ public partial class Duel
             (Slide(b.Time/.32f)-Slide((b.Time-.87f)/.45f));
     }
 
+    /// <summary>Düşman sprite'larını savaştaki düşman sayısına göre hazırlar.</summary>
     void SetupOpponents()
     {
         for(int i=0;i<yard.Rivals.Length;i++)
@@ -27,6 +31,7 @@ public partial class Duel
         yard.FocusFoe(b.TargetIndex);
     }
 
+    /// <summary>Duruşu kırılmış düşmanın yere düşme pozunu ayarlar.</summary>
     void FallenPose(Sprite3D sprite,Opponent foe)
     {
         int width=foe.Caster?140:192;
@@ -35,6 +40,7 @@ public partial class Duel
         sprite.RegionRect=new(frame*width,0,width,foe.Caster?140:112);
     }
 
+    /// <summary>Hedef dışındaki düşmanları yerlerine koyar ve animasyonlarını oynatır.</summary>
     void PositionOpponents()
     {
         yard.FocusFoe(b.TargetIndex);
@@ -63,6 +69,7 @@ public partial class Duel
         }
     }
 
+    /// <summary>Üstteki tur sırası portrelerini çizer.</summary>
     void DrawOrder()
     {
         int count=0;
@@ -96,6 +103,7 @@ public partial class Duel
         Text(b.Foe.Effects.Trim(),1041,143,15,Gold);
     }
 
+    /// <summary>Düşmanların üstündeki can, duruş ve etki bilgilerini, seçili hedefin çerçevesini çizer.</summary>
     void DrawTargets()
     {
         if(!b.Group) return;

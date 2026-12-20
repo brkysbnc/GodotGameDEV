@@ -1,6 +1,7 @@
 using Godot;
 using System;
 
+/// <summary>Şövalyenin elindeki kılıcı ve vuruş izini çizen katman. Hem oyunda hem tek başına önizlemede kullanılır.</summary>
 // Both the standalone preview and the equipped character use this animation.
 public partial class RelicPreview : Node2D
 {
@@ -54,6 +55,7 @@ public partial class RelicPreview : Node2D
         "...............##"
     };
 
+    /// <summary>Önizleme modunda sahneyi kurar.</summary>
     public override void _Ready()
     {
         capture=Array.Exists(OS.GetCmdlineUserArgs(),x=>x=="capture");
@@ -89,6 +91,7 @@ public partial class RelicPreview : Node2D
         if(capture) CheckSwing();
     }
 
+    /// <summary>Önizleme modundaki tuşları işler (yavaş çekim, klasik görünüm).</summary>
     public override void _Input(InputEvent e)
     {
         if(capture || e is not InputEventKey {Pressed:true,Echo:false} k) return;
@@ -105,6 +108,7 @@ public partial class RelicPreview : Node2D
         }
     }
 
+    /// <summary>Önizleme modunda animasyonu ilerletir.</summary>
     public override void _Process(double delta)
     {
         float dt=Math.Min(.05f,(float)delta);
@@ -118,6 +122,7 @@ public partial class RelicPreview : Node2D
         if(capture && time<old) GetTree().Quit();
     }
 
+    /// <summary>Kılıcın o anki karedeki konumunu ve açısını hesaplar.</summary>
     void Pose()
     {
         Vector3 pose;
@@ -159,6 +164,7 @@ public partial class RelicPreview : Node2D
         }
     }
 
+    /// <summary>Oyundaki şövalyenin durumuna göre kılıç katmanını günceller.</summary>
     public void Sync(Battle battle,bool inTown,int sprite,float elapsed,Texture2D icon)
     {
         clock=elapsed;
@@ -195,6 +201,7 @@ public partial class RelicPreview : Node2D
 
     float ScalePx => actor.PixelSize*720/camera.Size;
 
+    /// <summary>Kılıç görselini koddan üretir.</summary>
     public static ImageTexture CreateBlade()
     {
         using var pixels=Image.CreateEmpty(42,Blade.Length,false,Image.Format.Rgba8);
@@ -211,6 +218,7 @@ public partial class RelicPreview : Node2D
         return ImageTexture.CreateFromImage(pixels);
     }
 
+    /// <summary>Kılıcı çizer.</summary>
     void DrawBlade()
     {
         var dir=Vector2.Right.Rotated(angle);
@@ -252,6 +260,7 @@ public partial class RelicPreview : Node2D
         }
     }
 
+    /// <summary>Önizleme ekranına yazı çizer.</summary>
     void Label(string value,float y,int size,Color col)
     {
         float x=(1280-font.GetStringSize(value,HorizontalAlignment.Left,-1,size).X)/2;
@@ -259,6 +268,7 @@ public partial class RelicPreview : Node2D
         DrawString(font,new(x,y),value,HorizontalAlignment.Left,-1,size,col);
     }
 
+    /// <summary>Kılıcı ve vuruş izini çizer.</summary>
     public override void _Draw()
     {
         if(Town==null) for(int i=0;i<32;i++)

@@ -1,20 +1,31 @@
 using System;
 
+/// <summary>Savaşın geçtiği yer. EncounterFactory hangi düşmanların geleceğini buna göre seçer.</summary>
 public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid }
+/// <summary>Sırası gelen taraf: şövalye, Nera veya düşman.</summary>
 public enum Fighter { Knight, Nera, Enemy }
+/// <summary>Savaş aşamaları. Her birinin davranışı Battle.States.cs içindeki bir State sınıfındadır (State deseni). Sunum katmanı sadece bu enum değerini okur.</summary>
 public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, Stagger, End }
+/// <summary>Oyuncunun hamlesi (Heavy, Chain, Fury) veya savunma sonucu (Dodge, Parry, Miss).</summary>
 public enum Move { Heavy, Chain, Fury, Dodge, Parry, Miss }
 
+/// <summary>Düşmanın tek bir vuruşu: kalkış süresi, bekleme, hasar ve aldatma (feint) bilgisi. Saf veri kaydı.</summary>
 public readonly record struct Swing(float Raise, float Hold, int Damage, bool Feint=false)
 {
     public const float Downstroke = .245f, FakeDuration = .39f;
     public float Duration => Raise + Hold + Downstroke + (Feint ? FakeDuration : 0);
 }
 
+/// <summary>
+/// Savaşın bütün kurallarını yöneten ana mantık sınıfı (Core katmanı, Godot bilmez).
+/// State deseninin bağlamı (context): girdiyi ve zamanı o anki duruma iletir.
+/// Observer deseninin yayıncısı: Hit ve Finished olaylarını yayınlar.
+/// partial: kurallar Battle.cs, Battle.States.cs ve Battle.Tactics.cs dosyalarına bölündü.
+/// </summary>
 public sealed partial class Battle
 {
     public const int MaxEnemy = 260;
-    public const int HeavyBase = 36;
+    public const int HeavyBase = 36, MaxRage = 100, MageLevelBonus = 2;
     public const float HeavyPerfect=.10f, HeavyGood=.24f, ComboPerfect=.075f, ComboGood=.16f;
     public readonly Progress Hero;
     public readonly Encounter Location;
@@ -23,6 +34,7 @@ public sealed partial class Battle
     public bool Recruited {get; private set;}
     public Fighter Turn {get; private set;} = Fighter.Knight;
     public Fighter Defender {get; private set;} = Fighter.Knight;
+    /// <summary>Düşmanın bu tur kime saldıracağını seçer. Nera hayattaysa turlara göre şövalye ve Nera arasında sırayla değişir.</summary>
     Fighter TargetOf(int enemy) => MageHp>0 && (Hp==0 || (Round+enemy)%2==0) ? Fighter.Nera : Fighter.Knight;
     public bool Casting => Turn==Fighter.Nera;
     public bool MageTarget => Turn==Fighter.Enemy && Defender==Fighter.Nera;
@@ -42,7 +54,7 @@ public sealed partial class Battle
     public int Beats => Casting?2:Hero.Weapon.Beats;
     public float Pace => Casting?.62f:Hero.Weapon.Pace;
     public const float Flight=.46f;
-    public bool Enraged => Boss && EnemyHp<=EnemyMax/2;
+    public bool Enraged => Boss && WardenPlan.Enraged(Foe);
     public Sword? Reward {get;private set;}
     public bool Critical { get; private set; }
     public int PerfectHits { get; private set; }
@@ -54,6 +66,7 @@ public sealed partial class Battle
     public string Rank { get; private set; }
     int attacks, incomingHits;
 
+    /// <summary>Yeni bir savaş kurar: kahramanın canını doldurur, Nera katıldıysa ekler, düşmanları üretip ilk turu başlatır.</summary>
     public Battle(Progress hero=null,Encounter location=Encounter.Cemetery)
     {
         Hero=hero ?? new Progress();
@@ -65,10 +78,20 @@ public sealed partial class Battle
         SetupTeam();
     }
 
+    /// <summary>
+    /// Savaşı bitirir. Kazanıldıysa ödülleri verir, sonra Finished olayını yayınlar.
+    /// Observer deseni: Battle kimin dinlediğini bilmez, Duel bu olaya abone olup kayıt ve sonuç ekranını açar.
+    /// </summary>
     void Finish()
     {
         Begin(Phase.End);
-        if(!Won) return;
+        if(Won) GrantRewards();
+        Finished?.Invoke();
+    }
+
+    /// <summary>Zafer puanını (can, kusursuz vuruş, parry ve kaçınma oranı) hesaplar, rütbe (C/B/A/S), altın, XP, ganimet ve kılıç ödülünü verir.</summary>
+    void GrantRewards()
+    {
         int score=40*(Hp+MageHp)/(Hero.MaxHp+MageMaxHp) + 30*PerfectHits/Math.Max(1,attacks)
             + (30*Parries+24*Dodges)/Math.Max(1,incomingHits);
         int tier=score>=90 ? 3 : score>=70 ? 2 : score>=45 ? 1 : 0;
@@ -89,42 +112,32 @@ public sealed partial class Battle
         LevelUp=Hero.Level>level;
     }
 
+    /// <summary>
+    /// Oyuncunun vereceği hasarı hesaplar. Şövalye için Progress.AttackDamage çağrılır, Nera için büyü hasarı burada kurulur.
+    /// Decorator deseni: taban hasar FlatBonus, PercentBonus ve CriticalHit ile sarılır, formül tek yerde kalır.
+    /// </summary>
     int Outgoing(int amount,bool counter)
     {
         Member member=Casting || MageTarget?Hero.Nera:Hero;
         Critical=Random.Shared.Next(100)<member.Stats[(int)Stat.Luck];
-        if(Casting || MageTarget)
-        {
-            int bonus=counter?member.Stats[3]*5:member.Stats[0]*3;
-            return (int)Math.Round((amount+member.Level*2)*(100+bonus)*(Critical?1.5:1)/100);
-        }
-        return Hero.AttackDamage(amount,counter,Critical);
+        if(!Casting && !MageTarget) return Hero.AttackDamage(amount,counter,Critical);
+        // Nera'nın büyüsü: seviye bonusu + stat yüzdesi + kritik (Decorator zinciri)
+        IDamage spell=new FlatBonus(new BaseDamage(amount),member.Level*MageLevelBonus);
+        spell=new PercentBonus(spell,counter ? Member.MasteryPercent*member.Stats[(int)Stat.Mastery]
+            : Member.StrengthPercent*member.Stats[(int)Stat.Strength]);
+        if(Critical) spell=new CriticalHit(spell);
+        return spell.Roll().Resolve(MidpointRounding.ToEven);
     }
+
+    /// <summary>Nera'nın alacağı hasarı Dayanıklılık statıyla azaltır. Decorator deseni: azaltma negatif bir PercentBonus katmanıdır.</summary>
+    int MageIncoming(int amount) =>
+        new PercentBonus(new BaseDamage(amount),-Member.EndurancePercent*Hero.Nera.Stats[(int)Stat.Endurance])
+            .Roll().Resolve(MidpointRounding.ToEven);
+
     public const float HeavyTarget = 1, Guard = .155f, Evade = .26f;
     public const float Approach = .55f, Recoil = .29f;
-    static readonly Swing[][] Patterns =
-    {
-        new Swing[] { new(.52f,.12f,21) },
-        new Swing[] { new(.46f,.67f,26) },
-        new Swing[] { new(.44f,.08f,9), new(.29f,0,9), new(.31f,.19f,13) },
-        new Swing[] { new(.46f,.08f,23,true) },
-        new Swing[] { new(.4f,.08f,7), new(.25f,0,7), new(.27f,.04f,7), new(.32f,.44f,14) }
-    };
-    static readonly Swing[][] EmberPatterns =
-    {
-        new Swing[] { new(.40f,.11f,11), new(.37f,.12f,15,true) },
-        new Swing[] { new(.51f,.43f,12), new(.28f,.02f,8), new(.34f,.25f,11) },
-        new Swing[] { new(.44f,.06f,9,true), new(.30f,.03f,8), new(.33f,.37f,13) }
-    };
-    static readonly Swing[][] Spells =
-    {
-        new Swing[] { new(.48f,.08f,25) },
-        new Swing[] { new(.41f,.33f,12), new(.29f,0,15) },
-        new Swing[] { new(.55f,.20f,29,true) },
-        new Swing[] { new(.39f,.08f,10), new(.29f,0,9), new(.36f,.25f,14,true) }
-    };
     int pattern, index;
-    Swing[] sequence=Patterns[0];
+    Swing[] sequence=AttackPatterns.Melee[0];
     public Swing Swing => sequence[index];
     public float RunUp => !Spellcaster && index==0 ? Approach : 0;
     public float Impact => RunUp + Swing.Duration + (Spellcaster?Flight:0);
@@ -132,70 +145,35 @@ public sealed partial class Battle
     public float AttemptAge { get; private set; } = 1;
     public Move Attempt { get; private set; }
     public int Hp, Hits, Round = 1;
-    public Phase Phase;
     public Move Move;
     public float Time;
     public string Result = "";
     public int Damage;
     float nextGuard;
-    public float Target => Phase == Phase.Charge ? (Casting?1.18f:HeavyTarget) : Phase == Phase.Combo ? Pace*(Hits+1) : Impact;
+    public float Target => state.Target(this);
+    // OBSERVER: Sunum katmanı bu olaylara abone olur, Battle kimin dinlediğini bilmez.
     public event Action<bool> Hit;
+    public event Action Finished;
+    /// <summary>Hit olayını yayınlar. Durum sınıfları olayı bu metotla tetikler (Observer deseni).</summary>
+    void RaiseHit(bool enemyHit) => Hit?.Invoke(enemyHit);
 
+    /// <summary>
+    /// Savaşı yeni bir aşamaya geçirir ve aşama zamanını sıfırlar.
+    /// State deseni: o anki durum nesnesi değişir, bundan sonraki Input ve Tick çağrıları yeni duruma gider.
+    /// </summary>
     void Begin(Phase next)
     {
-        Phase = next;
+        state = States[next];
         Time = 0;
     }
 
-    public void Select(Move move)
-    {
-        if (Phase != Phase.Choose || move == Move.Fury && Rage < 100) return;
-        Move = move;
-        Hits = Damage = Healing = 0;
-        HealMage=perfectStrike=false;
-        attacks+=move==Move.Chain ? Beats : move==Move.Heavy ? 1 : 0;
-        Result = "";
-        if (move == Move.Fury) { Rage = 0; Strike(Casting?86:55,Casting?"GECE YARIĞI":"KÜL FIRTINASI"); }
-        else Begin(move == Move.Chain ? Phase.Combo : Phase.Charge);
-    }
+    /// <summary>Oyuncunun hamle seçimini o anki duruma iletir. Sadece ChooseState bunu kabul eder (State deseni).</summary>
+    public void Select(Move move) => state.Select(this, move);
 
-    public void Input(bool parry, bool release)
-    {
-        float error = Math.Abs(Time - Target);
-        if (Phase == Phase.Charge && release)
-        {
-            bool perfect=perfectStrike=error<=HeavyPerfect;
-            if(perfect) PerfectHits++;
-            int burn=perfect && !Casting?Hero.FireBonus:0;
-            Strike(perfect?(Casting?54:HeavyBase):error<=HeavyGood?(Casting?33:24):10, burn>0?$"KOR +{burn}":perfect?"KUSURSUZ":error<=HeavyGood?"İYİ":"ZAYIF");
-            Damage+=burn;
-        }
-        else if (Phase == Phase.Combo && !parry && !release)
-        {
-            if (error > ComboGood) return;
-            Hits++;
-            if(error<=ComboPerfect) PerfectHits++;
-            Damage += Casting?(error<=ComboPerfect?15:10):(error<=ComboPerfect ? 45 : 30)/Beats;
-            if(Hits==Beats)
-            {
-                if(Casting)
-                {
-                    HealMage=Hp==0 || (long)MageHp*Hero.MaxHp < (long)Hp*MageMaxHp;
-                    Healing=Math.Min(18,HealMage?MageMaxHp-MageHp:Hero.MaxHp-Hp);
-                }
-                else if(Hero.Equipped==Sword.Moon) Rage=Math.Min(100,Rage+20);
-                Strike(Damage,Casting?"AY ŞİFASI":Hero.Weapon.Chain);
-            }
-        }
-        else if (Phase == Phase.Enemy && !release && Move == Move.Miss && Time >= nextGuard)
-        {
-            AttemptAge=0;
-            Attempt=parry ? Move.Parry : Move.Dodge;
-            if (error <= (parry ? Guard : Evade)) Move=Attempt;
-            else nextGuard=Time+(parry ? .46f : .57f);
-        }
-    }
+    /// <summary>Tuş girdisini, hedef zamandan ne kadar sapıldığıyla birlikte o anki duruma iletir (State deseni).</summary>
+    public void Input(bool parry, bool release) => state.Input(this, parry, release, Math.Abs(Time - Target));
 
+    /// <summary>Düşmanın sıradaki vuruşu için savunma bilgilerini sıfırlar ve Enemy aşamasına geçer.</summary>
     void PrepareSwing()
     {
         Move = Move.Miss;
@@ -205,6 +183,7 @@ public sealed partial class Battle
         Begin(Phase.Enemy);
     }
 
+    /// <summary>Oyuncunun vuruşunu başlatır: hasarı hesaplar, ekranda gösterilecek etiketi ayarlar ve Strike aşamasına geçer.</summary>
     void Strike(int amount, string label)
     {
         Damage = Outgoing(amount,false);
@@ -212,69 +191,13 @@ public sealed partial class Battle
         Begin(Phase.Strike);
     }
 
+    /// <summary>Her karede çağrılır (oyun döngüsü). Zamanı ilerletir ve ne olacağına o anki durumun karar vermesini sağlar (State deseni).</summary>
     public void Tick(float dt)
     {
         float last = Time;
         Time += dt;
         AttemptAge += dt;
         foreach(var e in Foes) if(e.Broken) e.BreakAge+=dt;
-        switch (Phase)
-        {
-            case Phase.Charge when Time >= 1.48f: Strike(8,"GEÇ"); break;
-            case Phase.Combo when Time >= Target + ComboGood: Strike(Damage + 6,"SERİ KESİLDİ"); break;
-            case Phase.Strike:
-                if (last < .52f && Time >= .52f)
-                {
-                    if(HealMage) MageHp+=Healing;
-                    else Hp+=Healing;
-                    ResolveAttack();
-                    Rage = Math.Min(100,Rage + (Move == Move.Fury ? 0 : 16));
-                    Hit?.Invoke(true);
-                }
-                if(Time>=1.32f) Advance();
-                break;
-            case Phase.Stagger when Time>=.78f:
-                Advance();
-                break;
-            case Phase.Enemy when Time >= Impact:
-                if (Move == Move.Miss && Time < Impact+.085f) break;
-                int counter=sequence.Length==1 ? 18 : 7;
-                incomingHits++;
-                if(Move==Move.Parry)
-                {
-                    Parries++;
-                    if(!MageTarget && Hero.Equipped==Sword.Bone) Hp=Math.Min(Hero.MaxHp,Hp+4);
-                }
-                if(Move==Move.Dodge) Dodges++;
-                Critical=false;
-                int incoming=Group?Math.Max(4,Swing.Damage*2/3):Swing.Damage+(Boss?6:0);
-                Damage = Move switch {
-                    Move.Parry => Outgoing(counter,true),
-                    Move.Miss => MageTarget ? (int)Math.Round(incoming*(100-2*Hero.Nera.Stats[2])/100.0) : Hero.Incoming(incoming),
-                    _ => 0
-                };
-                Result = Move == Move.Parry ? "PARRY" : Move == Move.Dodge ? "KAÇINDIN" : "İSABET";
-                if (Move == Move.Miss)
-                {
-                    if(MageTarget) MageHp=Math.Max(0,MageHp-Damage);
-                    else Hp=Math.Max(0,Hp-Damage);
-                }
-                if (Move == Move.Parry)
-                {
-                    Hurt(Foe,Damage,24);
-                    Damage=Foe.LastDamage;
-                }
-                Rage = Math.Min(100,Rage + (Move == Move.Parry ? 35 : 10));
-                Begin(Phase.Recover);
-                Hit?.Invoke(Move == Move.Parry);
-                break;
-            case Phase.Recover when Continues && Time >= Recoil:
-                index++;
-                PrepareSwing();
-                break;
-            case Phase.Recover when Time >= 1.05f:
-                Advance();
-                break;
-        }
+        state.Tick(this, last);
     }
 }

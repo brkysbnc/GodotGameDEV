@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 
+/// <summary>Duel'in karakter ekranı ve kayıt kısmı.</summary>
 public partial class Duel
 {
     static readonly string[] StatNames={"Güç","Canlılık","Dayanıklılık","Ustalık","Şans","Hız"};
@@ -21,6 +22,7 @@ public partial class Duel
     bool Dirty => draft!=null && (draft.Points!=Current.Points || draftVenom!=b.Hero.VenomStaff);
     bool Ended => b.Phase==Phase.End;
 
+    /// <summary>Kayıt dosyasını yükler. Kayıt bozuksa yeni oyun başlatır ve uyarı gösterir.</summary>
     Progress LoadProgress()
     {
         if(preview) return new Progress();
@@ -36,6 +38,7 @@ public partial class Duel
         }
     }
 
+    /// <summary>İlerlemeyi kaydeder, hata olursa ekranda gösterir.</summary>
     void SaveProgress()
     {
         if(savePath==null) return;
@@ -52,6 +55,7 @@ public partial class Duel
         }
     }
 
+    /// <summary>Karakter ekranını açar. Değişiklikler önce taslak (draft) üzerinde yapılır.</summary>
     void ShowStats(bool mage=false)
     {
         magePage=mage && b.Hero.MageJoined;
@@ -60,12 +64,14 @@ public partial class Duel
         selected=0;
     }
 
+    /// <summary>Seçili stata taslakta puan ekler veya geri alır.</summary>
     void Adjust(int change)
     {
         if(change>0) draft.Spend((Stat)selected);
         else if(draft.Stats[selected]>Current.Stats[selected]) draft.Stats[selected]--;
     }
 
+    /// <summary>Taslaktaki stat değişikliklerini onaylar ve kaydeder. Canlılık arttıysa savaştaki can da artar.</summary>
     void ConfirmStats()
     {
         if(!Dirty) return;
@@ -78,6 +84,7 @@ public partial class Duel
         PlayCue(1.3f);
     }
 
+    /// <summary>Karakter ekranından çıkar. Onaylanmamış değişiklik varsa önce onları geri alır.</summary>
     void LeaveStats()
     {
         if(Dirty) { ShowStats(magePage); return; }
@@ -89,6 +96,7 @@ public partial class Duel
         draft=null;
     }
 
+    /// <summary>Karakter ekranındaki fare ve klavye girdisini işler.</summary>
     void StatInput(InputEvent e)
     {
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
@@ -120,6 +128,7 @@ public partial class Duel
         }
     }
 
+    /// <summary>Koyu çerçeveli bir panel çizer.</summary>
     void Panel(int x,int y,int w,int h)
     {
         DrawRect(new Rect2(x,y,w,h),Ink);
@@ -127,6 +136,7 @@ public partial class Duel
         DrawRect(new Rect2(x+10,y+10,w-20,h-20),new Color("92836e"),false,1);
     }
 
+    /// <summary>Panel köşelerindeki süsleri çizer.</summary>
     void Corners()
     {
         foreach(int a in new[]{114,526,1165}) foreach(int d in new[]{86,640})
@@ -141,6 +151,7 @@ public partial class Duel
 
     int startXp, startGoal;
 
+    /// <summary>XP çubuğunu ve savaş sonu ödüllerini (rütbe, altın, ganimet) çizer.</summary>
     void Experience(bool won)
     {
         bool levelUp=won && !magePage && b.LevelUp;
@@ -198,6 +209,7 @@ public partial class Duel
         }
     }
 
+    /// <summary>Karakter ekranının tamamını çizer.</summary>
     void StatHud()
     {
         bool won=b.Won;

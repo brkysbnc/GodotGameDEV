@@ -1,6 +1,7 @@
 using Godot;
 using System;
 
+/// <summary>Savaş arenası (3D sahne). Mezarlık, mahzen ve kule odalarını kurar. Sadece görüntüden sorumludur.</summary>
 public partial class Graveyard : Node3D
 {
     public ShaderMaterial Armor {get;private set;}
@@ -8,11 +9,13 @@ public partial class Graveyard : Node3D
     public Sprite3D Hero = Fighter(.069f,false);
     public readonly Sprite3D[] Rivals={Fighter(.025f,true),Fighter(.025f,true),Fighter(.025f,true)};
     public Sprite3D Foe {get;private set;}
+    /// <summary>Kameranın ve animasyonların takip edeceği düşman sprite'ını seçer.</summary>
     public void FocusFoe(int index) => Foe=Rivals[index];
     readonly Node3D cemetery=new(), vault=new(), tower=new();
     public readonly Sprite3D Mage=Fighter(.0405f,false);
     readonly Random random = new(14);
     static Sprite3D Fighter(float size,bool flip) => new() { PixelSize=size, FlipH=flip, RegionEnabled=true, TextureFilter=BaseMaterial3D.TextureFilterEnum.Nearest, Billboard=BaseMaterial3D.BillboardModeEnum.Enabled, Offset=flip?new(-38,52):new(0,31), RenderPriority=5 };
+    /// <summary>Kamerayı, ışıkları, karakter sprite'larını ve odaları oluşturur.</summary>
     public override void _Ready()
     {
         AddChild(Camera);
@@ -91,6 +94,7 @@ void fragment() {
                 Mesh=new CylinderMesh {TopRadius=.89f,BottomRadius=.89f,Height=.009f},
                 MaterialOverride=new StandardMaterial3D { AlbedoColor=new("080912"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded } });
     }
+    /// <summary>Karşılaşmaya göre doğru odayı (mezarlık, mahzen, kule) gösterir.</summary>
     public void SetRoom(Encounter location)
     {
         cemetery.Visible=location is Encounter.Cemetery or Encounter.Patrol or Encounter.Raid;
@@ -124,6 +128,7 @@ void fragment() {
         }
     }
 
+    /// <summary>Kule odasının dekorunu kurar.</summary>
     void BuildTower()
     {
         for(int i=-4;i<=4;i++)
@@ -160,6 +165,7 @@ void fragment() {
                 Position=new(0,.04f,-2.45f),MaterialOverride=glow});
     }
 
+    /// <summary>Mezarlığa bir 3D dekor nesnesi ekler.</summary>
     void Prop(string name,float x,float z,float scale)
     {
         var node=GD.Load<PackedScene>("res://art/"+name+".glb").Instantiate<Node3D>();
