@@ -1,9 +1,11 @@
 using System;
 
+/// <summary>Planın karar vermek için ihtiyaç duyduğu bilgiler: tur, sıradaki desen numarası, düşmanın grup içindeki yeri ve kendisi.</summary>
 // STRATEGY: Düşmanın bu tur hangi saldırı serisini yapacağına kendi planı karar verir.
 // Battle düşmanın türünü bilmeden sadece Plan.Next(...) çağırır.
 public readonly record struct AttackContext(int Round, int Rolled, int Slot, Opponent Self);
 
+/// <summary>Strategy deseninin arayüzü. Her düşman türü bu arayüzü farklı uygular.</summary>
 public interface IAttackPlan
 {
     Swing[] Next(AttackContext context);
@@ -42,12 +44,14 @@ public static class AttackPatterns
 /// <summary>Yakın dövüşçü. Grupta her düşman sırasına göre farklı seriyle başlar.</summary>
 public sealed class MeleePlan : IAttackPlan
 {
+    /// <summary>Sıradaki desen numarasına göre yakın dövüş serisi seçer.</summary>
     public Swing[] Next(AttackContext c) => AttackPatterns.Melee[(c.Rolled + c.Slot) % AttackPatterns.Melee.Length];
 }
 
 /// <summary>Büyücü düşman. Büyü serilerini sırayla kullanır.</summary>
 public sealed class CasterPlan : IAttackPlan
 {
+    /// <summary>Büyü serilerini tur sırasıyla seçer.</summary>
     public Swing[] Next(AttackContext c) => AttackPatterns.Spells[(c.Round - 1) % AttackPatterns.Spells.Length];
 }
 
@@ -56,8 +60,10 @@ public sealed class WardenPlan : IAttackPlan
 {
     static readonly int[] Cycle = { 1, 3, 2, 4 };
 
+    /// <summary>Boss canı yarıya veya altına indiyse öfkelidir.</summary>
     public static bool Enraged(Opponent self) => self.Hp <= self.MaxHp / 2;
 
+    /// <summary>Öfkeliyse kor serilerinden, değilse sabit döngüden seri seçer.</summary>
     public Swing[] Next(AttackContext c) => Enraged(c.Self)
         ? AttackPatterns.Ember[(c.Round - 1) % AttackPatterns.Ember.Length]
         : AttackPatterns.Melee[Cycle[c.Round % Cycle.Length]];

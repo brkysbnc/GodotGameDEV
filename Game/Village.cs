@@ -1,12 +1,14 @@
 using Godot;
 using System;
 
+/// <summary>Kasaba (3D sahne): binalar, ışıklar, demirci ve yürüyen şövalye.</summary>
 public partial class Village : Node3D
 {
     public readonly Camera3D Camera=new() { Projection=Camera3D.ProjectionType.Orthogonal, Size=8.4f, RotationDegrees=new(-13,0,0) };
     public readonly Sprite3D Knight=new() { PixelSize=.061f, RegionEnabled=true, Offset=new(0,31), Billboard=BaseMaterial3D.BillboardModeEnum.Enabled, TextureFilter=BaseMaterial3D.TextureFilterEnum.Nearest };
     readonly Sprite3D smith=new() { PixelSize=.036f, RegionEnabled=true, Offset=new(0,39), Position=new(-4.1f,0,-1.4f), Billboard=BaseMaterial3D.BillboardModeEnum.Enabled, TextureFilter=BaseMaterial3D.TextureFilterEnum.Nearest };
     public float X;
+    /// <summary>Kasaba sahnesini kurar.</summary>
     public void Build(Sprite3D hero)
     {
         AddChild(Camera);
@@ -75,6 +77,7 @@ public partial class Village : Node3D
         Light(-4.7f,.8f,-.8f,4,3.1f);
     }
 
+    /// <summary>Kasabaya bir 3D dekor nesnesi ekler.</summary>
     void Prop(string name,float x,float z,float scale=1,float rotation=0,bool forest=false,float y=0)
     {
         string path=forest?name+".glb":"village/"+name+".gltf";
@@ -85,9 +88,11 @@ public partial class Village : Node3D
         AddChild(prop);
     }
 
+    /// <summary>Kasabaya bir fener ışığı ekler.</summary>
     void Light(float x,float y,float z,float energy,float range) =>
         AddChild(new OmniLight3D {Position=new(x,y,z),LightColor=new("ff913c"),LightEnergy=energy,OmniRange=range});
 
+    /// <summary>Şövalyeyi kasabada sağa sola yürütür ve kamerayı takip ettirir.</summary>
     public void Walk(float axis,float dt,float clock)
     {
         X=Math.Clamp(X+axis*dt*4.8f,-7,7);

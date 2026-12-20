@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 
+/// <summary>Duel'in kasaba, demirci, envanter ve harita kısmı.</summary>
 public partial class Duel
 {
     enum Page { Fight, Town, Smith, Gear, Map, Gate }
@@ -17,6 +18,7 @@ public partial class Duel
     bool VaultCleared => Array.IndexOf(b.Hero.Owned,Sword.Ember)>=0;
     Sword[] Items => page==Page.Smith?Stock:b.Hero.Owned;
 
+    /// <summary>Harita ve kasaba arayüzü görsellerini yükler.</summary>
     void LoadTownArt()
     {
         foreach(string id in new[]{"base-paper-1","border 3","topography1","village solid","watchtower solid","battle","boss","compass","mount1","mount4","pine1 solid","tree4 solid","cave solid"})
@@ -29,6 +31,7 @@ public partial class Duel
         TextureFilter=TextureFilterEnum.Nearest;
     }
 
+    /// <summary>Başka bir sayfaya (kasaba, demirci, envanter, harita, savaş) geçer.</summary>
     void Go(Page next)
     {
         page=next;
@@ -50,6 +53,7 @@ public partial class Duel
         }
     }
 
+    /// <summary>Seçili menü öğesini çalıştırır: haritada savaş başlatır, demircide satın alır, envanterde kuşanır.</summary>
     void Activate()
     {
         if(page==Page.Map || page==Page.Gate)
@@ -80,6 +84,7 @@ public partial class Duel
         message=buy?"Satın aldın ve kuşandın":"Kuşandın";
     }
 
+    /// <summary>Kasaba ve menü sayfalarındaki girdiyi işler.</summary>
     void TownInput(InputEvent e)
     {
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} click)
@@ -145,12 +150,14 @@ public partial class Duel
         if(change!=0) {cursor=(cursor+count+change)%count; message="";}
     }
 
+    /// <summary>Kasaba menüsünden seçilen sayfayı açar.</summary>
     void OpenTownMenu(int index)
     {
         if(index==2) ShowStats();
         else Go(index==0?Page.Smith:index==1?Page.Gear:Page.Map);
     }
 
+    /// <summary>Menü düğmesi çizer.</summary>
     void Banner(string label,int x,int y,int width,bool selected)
     {
         DrawRect(new Rect2(x-width/2,y-30,width,44),new Color(selected?"452b25":"141120ef"));
@@ -159,6 +166,7 @@ public partial class Duel
         Text(label,x,y,20,selected?Gold:Paper);
     }
 
+    /// <summary>Açık olan kasaba sayfasını çizer.</summary>
     void DrawTown()
     {
         if(draft!=null) StatHud();
@@ -198,6 +206,7 @@ public partial class Duel
         if(saveError!="") Text(saveError,640,591,17,new("ff8773"));
     }
 
+    /// <summary>Kılıç simgesini çizer.</summary>
     void Icon(Sword id,Vector2 point,float size)
     {
         var icon=icons[(int)id];
@@ -207,6 +216,7 @@ public partial class Duel
         DrawSetTransform(Vector2.Zero);
     }
 
+    /// <summary>Demirci veya envanter listesini ve seçili kılıcın karşılaştırmasını çizer.</summary>
     void DrawGear()
     {
         bool buy=page==Page.Smith;
@@ -256,6 +266,7 @@ public partial class Duel
         Text("Yön tuşları   Seç          ENTER   Onayla          ESC   Kasaba",640,666,20,Paper);
     }
 
+    /// <summary>Kule kapısı ekranını çizer.</summary>
     void TowerGate()
     {
         DrawRect(new Rect2(0,0,1280,720),new Color("080617cd"));
@@ -273,6 +284,7 @@ public partial class Duel
         Text("ESC   Haritaya dön",640,657,19,Paper);
     }
 
+    /// <summary>Dünya haritasını ve gidilebilecek yerleri çizer.</summary>
     void DrawMap()
     {
         void Stamp(string name,float x,float y,float size,float alpha=1)

@@ -1,5 +1,6 @@
 using System;
 
+/// <summary>Strategy deseninin taban sınıfı. Varsayılan hali hiçbir etki yapmaz (Yemin kılıcı).</summary>
 // STRATEGY: Her kılıcın pasif etkisi ayrı bir sınıftır. Battle ve Progress hangi kılıcın
 // kuşanıldığını sormaz, sadece Gear.Effect üzerindeki ortak metotları çağırır.
 // Yeni bir kılıç eklemek için yeni bir WeaponEffect alt sınıfı yazmak yeterlidir.

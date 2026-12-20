@@ -1,10 +1,12 @@
 using Godot;
 using System;
 
+/// <summary>Duel'in Büyücü Kulesi ve Nera kısmı.</summary>
 public partial class Duel
 {
     readonly Texture2D[] keeper=new Texture2D[4], companion=new Texture2D[6];
     Texture2D bolt,burst;
+    /// <summary>Nera'nın ve Mühürdar'ın animasyon görsellerini yükler.</summary>
     void LoadMagic()
     {
         string[] frames={"Idle","Attack","Get hit","Death"};
@@ -17,6 +19,7 @@ public partial class Duel
         burst=GD.Load<Texture2D>("res://art/warden/Explode.png");
     }
 
+    /// <summary>Büyücü düşmanın (Mühürdar, Kâhin) animasyon karesini seçer.</summary>
     void KeeperPose()
     {
         float t=b.Time;
@@ -47,6 +50,7 @@ public partial class Duel
         yard.Foe.RegionRect=new(frame*140,0,140,140);
     }
 
+    /// <summary>Nera'nın konumunu ve animasyonunu ayarlar. Kulede esirken farklı görünür.</summary>
     void MagePose(float lead)
     {
         bool captive=b.Tower && !b.Hero.MageJoined;
@@ -97,6 +101,7 @@ public partial class Duel
         mage.Modulate=captive?new Color(.75f,1.1f,1.8f):new Color(1.65f,1.55f,1.95f);
     }
 
+    /// <summary>İki kişilik parti için can ve öfke çubuklarını çizer.</summary>
     void PartyHud()
     {
         void Row(int y,Fighter member,string name,int hp,int max,int rage,Color color)
@@ -118,6 +123,7 @@ public partial class Duel
         if(!b.Group) Text($"SV. {b.Hero.Level}   {b.Hero.Xp}/{b.Hero.NextXp} XP",1058,b.Boss?188:165,16,Paper);
     }
 
+    /// <summary>Büyü ve iyileştirme efektlerini çizer.</summary>
     void DrawMagic()
     {
         if(b.Phase==Phase.Strike && b.Healing>0 && b.Time>=.52f)

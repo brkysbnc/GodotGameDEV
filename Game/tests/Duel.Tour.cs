@@ -5,6 +5,7 @@ public partial class Duel
 {
     bool tour;
     int step;
+    /// <summary>"tour" modunda oyunu baştan sona kendi kendine oynatan uçtan uca test.</summary>
     void Tour()
     {
         if(clock<.6f+step*.23f) return;

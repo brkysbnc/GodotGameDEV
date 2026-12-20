@@ -4,9 +4,12 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+/// <summary>Karakter statları.</summary>
 public enum Stat { Strength, Vitality, Endurance, Mastery, Luck, Speed }
+/// <summary>Ganimet ve eşya nadirliği.</summary>
 public enum Rarity { Common, Rare, Epic, Legendary }
 
+/// <summary>Bir parti üyesinin seviyesi, XP'si ve statları. Nera doğrudan bu sınıfı kullanır, şövalye Progress ile genişletir.</summary>
 public record Member
 {
     public const int VictoryXp=120, PointsPerLevel=3;
@@ -19,8 +22,10 @@ public record Member
     [JsonRequired] public int[] Stats {get;set;} = new int[6];
     [JsonIgnore] public int NextXp => Level<=Costs.Length ? Costs[Level-1] : Costs[^1]+(Level-Costs.Length)*150;
     [JsonIgnore] public int Points => (Level-1)*PointsPerLevel-Stats.Sum();
+    /// <summary>Bir statın en çok kaç puan alabileceğini döndürür.</summary>
     public static int Cap(Stat stat) => stat switch { Stat.Endurance=>25, Stat.Luck=>40, Stat.Speed=>20, _=>int.MaxValue };
 
+    /// <summary>Bir stat puanı harcar. Puan yoksa veya stat sınırdaysa false döner.</summary>
     public bool Spend(Stat stat)
     {
         if(Points<=0 || Stats[(int)stat]>=Cap(stat)) return false;
@@ -29,6 +34,7 @@ public record Member
     }
 
 
+    /// <summary>Zafer XP'sini ekler ve yeterli XP birikince seviye atlatır.</summary>
     public void GainXp()
     {
         Xp+=VictoryXp;
@@ -36,11 +42,13 @@ public record Member
     }
 }
 
+/// <summary>Oyuncunun kalıcı ilerlemesi: şövalyenin statları, altın, kılıçlar, ganimet ve Nera. SaveGame ile JSON olarak kaydedilir.</summary>
 public sealed record Progress : Member
 {
     [JsonRequired] public int Gold {get;set;}
     public Member Nera {get;set;}
     public bool VenomStaff {get;set;}
+    /// <summary>Nera'yı ekibe katar. Nera ilk katıldığında şövalyenin seviyesinden başlar.</summary>
     public void Recruit()
     {
         MageJoined=true;
@@ -58,6 +66,7 @@ public sealed record Progress : Member
     [JsonIgnore] public Gear Weapon => Gear.Get(Equipped);
     [JsonIgnore] public int FireBonus => Weapon.Effect.PerfectHeavyBonus;
     [JsonIgnore] public int PerfectHeavy => AttackDamage(Battle.HeavyBase,false,false)+FireBonus;
+    /// <summary>Kılıcı envantere ekler. Zaten varsa false döner.</summary>
     public bool Unlock(Sword id)
     {
         if(Owned.Contains(id)) return false;
@@ -65,6 +74,7 @@ public sealed record Progress : Member
         return true;
     }
 
+    /// <summary>Demirciden kılıç satın alır. Altın yetmezse veya kılıç zaten varsa false döner.</summary>
     public bool Buy(Sword id)
     {
         int price=Gear.Get(id).Price;
@@ -73,6 +83,7 @@ public sealed record Progress : Member
         return true;
     }
 
+    /// <summary>Sahip olunan bir kılıcı kuşanır.</summary>
     public bool Equip(Sword id)
     {
         if(!Owned.Contains(id)) return false;
@@ -82,6 +93,11 @@ public sealed record Progress : Member
 
     [JsonIgnore] public int MaxHp => 100+8*Stats[(int)Stat.Vitality];
 
+    /// <summary>
+    /// Şövalyenin vuruş hasarını hesaplar.
+    /// Decorator deseni: taban hasar sırayla karşı vuruş bonusu, stat ve silah yüzdesi, kritik çarpanı ile sarılır.
+    /// Strategy deseni: karşı vuruş bonusu kılıcın WeaponEffect nesnesinden gelir.
+    /// </summary>
     // Decorator zinciri: taban hasar -> (karşı vuruş bonusu) -> stat/silah yüzdesi -> (kritik)
     public int AttackDamage(int damage,bool counter,bool critical)
     {
@@ -93,10 +109,12 @@ public sealed record Progress : Member
         return hit.Roll().Resolve(MidpointRounding.AwayFromZero);
     }
 
+    /// <summary>Şövalyenin aldığı hasarı Dayanıklılık statıyla azaltır (Decorator: negatif PercentBonus).</summary>
     public int Incoming(int damage) =>
         new PercentBonus(new BaseDamage(damage),-EndurancePercent*Stats[(int)Stat.Endurance])
             .Roll().Resolve(MidpointRounding.AwayFromZero);
 
+    /// <summary>Zafer ödülünü verir: iki üyeye de XP, altın ve rastgele nadirlikte bir ganimet.</summary>
     public Rarity Award(int gold)
     {
         GainXp();
@@ -109,8 +127,10 @@ public sealed record Progress : Member
     }
 }
 
+/// <summary>İlerlemeyi diske kaydeder ve yükler.</summary>
 public static class SaveGame
 {
+    /// <summary>Kaydı yükler. Eski sürüm kayıtları yeni biçime taşır, bozuk veya hileli değerleri reddeder. Dosya yoksa yeni oyun başlatır.</summary>
     public static Progress Load(string path)
     {
         Progress p;
@@ -128,6 +148,7 @@ public static class SaveGame
         return p;
     }
 
+    /// <summary>Kaydı önce geçici dosyaya yazar, sonra asıl dosyanın yerine taşır. Böylece yazarken oyun kapanırsa kayıt bozulmaz.</summary>
     public static void Store(string path,Progress p)
     {
         string temp=path+".tmp";

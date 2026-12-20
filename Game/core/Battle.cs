@@ -1,16 +1,27 @@
 using System;
 
+/// <summary>Savaşın geçtiği yer. EncounterFactory hangi düşmanların geleceğini buna göre seçer.</summary>
 public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid }
+/// <summary>Sırası gelen taraf: şövalye, Nera veya düşman.</summary>
 public enum Fighter { Knight, Nera, Enemy }
+/// <summary>Savaş aşamaları. Her birinin davranışı Battle.States.cs içindeki bir State sınıfındadır (State deseni). Sunum katmanı sadece bu enum değerini okur.</summary>
 public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, Stagger, End }
+/// <summary>Oyuncunun hamlesi (Heavy, Chain, Fury) veya savunma sonucu (Dodge, Parry, Miss).</summary>
 public enum Move { Heavy, Chain, Fury, Dodge, Parry, Miss }
 
+/// <summary>Düşmanın tek bir vuruşu: kalkış süresi, bekleme, hasar ve aldatma (feint) bilgisi. Saf veri kaydı.</summary>
 public readonly record struct Swing(float Raise, float Hold, int Damage, bool Feint=false)
 {
     public const float Downstroke = .245f, FakeDuration = .39f;
     public float Duration => Raise + Hold + Downstroke + (Feint ? FakeDuration : 0);
 }
 
+/// <summary>
+/// Savaşın bütün kurallarını yöneten ana mantık sınıfı (Core katmanı, Godot bilmez).
+/// State deseninin bağlamı (context): girdiyi ve zamanı o anki duruma iletir.
+/// Observer deseninin yayıncısı: Hit ve Finished olaylarını yayınlar.
+/// partial: kurallar Battle.cs, Battle.States.cs ve Battle.Tactics.cs dosyalarına bölündü.
+/// </summary>
 public sealed partial class Battle
 {
     public const int MaxEnemy = 260;
@@ -23,6 +34,7 @@ public sealed partial class Battle
     public bool Recruited {get; private set;}
     public Fighter Turn {get; private set;} = Fighter.Knight;
     public Fighter Defender {get; private set;} = Fighter.Knight;
+    /// <summary>Düşmanın bu tur kime saldıracağını seçer. Nera hayattaysa turlara göre şövalye ve Nera arasında sırayla değişir.</summary>
     Fighter TargetOf(int enemy) => MageHp>0 && (Hp==0 || (Round+enemy)%2==0) ? Fighter.Nera : Fighter.Knight;
     public bool Casting => Turn==Fighter.Nera;
     public bool MageTarget => Turn==Fighter.Enemy && Defender==Fighter.Nera;
@@ -54,6 +66,7 @@ public sealed partial class Battle
     public string Rank { get; private set; }
     int attacks, incomingHits;
 
+    /// <summary>Yeni bir savaş kurar: kahramanın canını doldurur, Nera katıldıysa ekler, düşmanları üretip ilk turu başlatır.</summary>
     public Battle(Progress hero=null,Encounter location=Encounter.Cemetery)
     {
         Hero=hero ?? new Progress();
@@ -65,6 +78,10 @@ public sealed partial class Battle
         SetupTeam();
     }
 
+    /// <summary>
+    /// Savaşı bitirir. Kazanıldıysa ödülleri verir, sonra Finished olayını yayınlar.
+    /// Observer deseni: Battle kimin dinlediğini bilmez, Duel bu olaya abone olup kayıt ve sonuç ekranını açar.
+    /// </summary>
     void Finish()
     {
         Begin(Phase.End);
@@ -72,6 +89,7 @@ public sealed partial class Battle
         Finished?.Invoke();
     }
 
+    /// <summary>Zafer puanını (can, kusursuz vuruş, parry ve kaçınma oranı) hesaplar, rütbe (C/B/A/S), altın, XP, ganimet ve kılıç ödülünü verir.</summary>
     void GrantRewards()
     {
         int score=40*(Hp+MageHp)/(Hero.MaxHp+MageMaxHp) + 30*PerfectHits/Math.Max(1,attacks)
@@ -94,6 +112,10 @@ public sealed partial class Battle
         LevelUp=Hero.Level>level;
     }
 
+    /// <summary>
+    /// Oyuncunun vereceği hasarı hesaplar. Şövalye için Progress.AttackDamage çağrılır, Nera için büyü hasarı burada kurulur.
+    /// Decorator deseni: taban hasar FlatBonus, PercentBonus ve CriticalHit ile sarılır, formül tek yerde kalır.
+    /// </summary>
     int Outgoing(int amount,bool counter)
     {
         Member member=Casting || MageTarget?Hero.Nera:Hero;
@@ -107,6 +129,7 @@ public sealed partial class Battle
         return spell.Roll().Resolve(MidpointRounding.ToEven);
     }
 
+    /// <summary>Nera'nın alacağı hasarı Dayanıklılık statıyla azaltır. Decorator deseni: azaltma negatif bir PercentBonus katmanıdır.</summary>
     int MageIncoming(int amount) =>
         new PercentBonus(new BaseDamage(amount),-Member.EndurancePercent*Hero.Nera.Stats[(int)Stat.Endurance])
             .Roll().Resolve(MidpointRounding.ToEven);
@@ -131,18 +154,26 @@ public sealed partial class Battle
     // OBSERVER: Sunum katmanı bu olaylara abone olur, Battle kimin dinlediğini bilmez.
     public event Action<bool> Hit;
     public event Action Finished;
+    /// <summary>Hit olayını yayınlar. Durum sınıfları olayı bu metotla tetikler (Observer deseni).</summary>
     void RaiseHit(bool enemyHit) => Hit?.Invoke(enemyHit);
 
+    /// <summary>
+    /// Savaşı yeni bir aşamaya geçirir ve aşama zamanını sıfırlar.
+    /// State deseni: o anki durum nesnesi değişir, bundan sonraki Input ve Tick çağrıları yeni duruma gider.
+    /// </summary>
     void Begin(Phase next)
     {
         state = States[next];
         Time = 0;
     }
 
+    /// <summary>Oyuncunun hamle seçimini o anki duruma iletir. Sadece ChooseState bunu kabul eder (State deseni).</summary>
     public void Select(Move move) => state.Select(this, move);
 
+    /// <summary>Tuş girdisini, hedef zamandan ne kadar sapıldığıyla birlikte o anki duruma iletir (State deseni).</summary>
     public void Input(bool parry, bool release) => state.Input(this, parry, release, Math.Abs(Time - Target));
 
+    /// <summary>Düşmanın sıradaki vuruşu için savunma bilgilerini sıfırlar ve Enemy aşamasına geçer.</summary>
     void PrepareSwing()
     {
         Move = Move.Miss;
@@ -152,6 +183,7 @@ public sealed partial class Battle
         Begin(Phase.Enemy);
     }
 
+    /// <summary>Oyuncunun vuruşunu başlatır: hasarı hesaplar, ekranda gösterilecek etiketi ayarlar ve Strike aşamasına geçer.</summary>
     void Strike(int amount, string label)
     {
         Damage = Outgoing(amount,false);
@@ -159,6 +191,7 @@ public sealed partial class Battle
         Begin(Phase.Strike);
     }
 
+    /// <summary>Her karede çağrılır (oyun döngüsü). Zamanı ilerletir ve ne olacağına o anki durumun karar vermesini sağlar (State deseni).</summary>
     public void Tick(float dt)
     {
         float last = Time;

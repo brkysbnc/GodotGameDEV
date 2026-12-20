@@ -5,20 +5,24 @@ using System;
 // Yuvarlama en sonda tek kez yapılır, böylece katmanların sırası sonucu değiştirmez.
 public readonly record struct DamageRoll(int Amount, int Percent = 0, double Multiplier = 1)
 {
+    /// <summary>Bütün katmanlar eklendikten sonra hasarı tek seferde hesaplayıp yuvarlar.</summary>
     public int Resolve(MidpointRounding rounding) =>
         (int)Math.Round(Amount * (100 + Percent) * Multiplier / 100, rounding);
 }
 
+/// <summary>Decorator deseninin bileşen arayüzü: hasarın o ana kadarki halini verir.</summary>
 public interface IDamage
 {
     DamageRoll Roll();
 }
 
+/// <summary>Decorator deseninin somut bileşeni: zincirin başındaki taban hasar.</summary>
 public sealed class BaseDamage(int amount) : IDamage
 {
     public DamageRoll Roll() => new(amount);
 }
 
+/// <summary>Decorator deseninin soyut dekoratörü: içteki IDamage nesnesini sarar.</summary>
 public abstract class DamageDecorator(IDamage inner) : IDamage
 {
     protected IDamage Inner { get; } = inner;

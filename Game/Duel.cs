@@ -1,6 +1,12 @@
 using Godot;
 using System;
 
+/// <summary>
+/// Oyunun ana sahnesi ve sunum katmanının merkezi (Presentation).
+/// Girdiyi okur, Core katmanındaki Battle'ı çağırır, sonucu çizer ve ses çalar. Kural hesabı yapmaz.
+/// Observer deseninin abonesidir: Battle.Hit ve Battle.Finished olaylarını dinler.
+/// partial: kasaba, kule, karakter ekranı, taktik ve zamanlama kodları ayrı dosyalarda.
+/// </summary>
 public partial class Duel : Node2D
 {
     Battle b;
@@ -18,6 +24,10 @@ public partial class Duel : Node2D
     AudioStream swing, parry, impact;
     static readonly Color Gold=new("ffbd59"), Ink=new("10111f"), Paper=new("f3ead8"), Ice=new("8ae4e2");
 
+    /// <summary>
+    /// Godot sahne hazır olunca çağırır. Görselleri ve sesleri yükler, kaydı açar, kasabayı kurar.
+    /// "test" argümanıyla açılırsa sadece savaş testlerini çalıştırıp çıkar.
+    /// </summary>
     public override void _Ready()
     {
         AudioServer.SetBusMute(0,true);
@@ -59,6 +69,7 @@ public partial class Duel : Node2D
         }
     }
 
+    /// <summary>Zamanlama ipucu sesini verilen perdeyle çalar (ses kapalıysa çalmaz).</summary>
     void PlayCue(float pitch)
     {
         if(AudioServer.IsBusMute(0)) return;
@@ -66,6 +77,10 @@ public partial class Duel : Node2D
         cue.Play();
     }
 
+    /// <summary>
+    /// Yeni bir savaş başlatır: Battle nesnesini oluşturur, arenayı ve düşmanları hazırlar.
+    /// Observer deseni: Battle'ın Hit ve Finished olaylarına burada abone olunur.
+    /// </summary>
     void NewDuel(Progress hero,Encounter location=Encounter.Cemetery)
     {
         b=new Battle(hero,location);
@@ -95,6 +110,7 @@ public partial class Duel : Node2D
         ShowStats();
     }
 
+    /// <summary>Savaş tuşunu Battle'a iletir. İyi zamanlanmış vuruşta ritim sesini çalar.</summary>
     void CombatInput(bool guard,bool release)
     {
         bool goodRelease=b.Phase==Phase.Charge && release && Math.Abs(b.Time-b.Target)<=Battle.HeavyGood;
@@ -107,6 +123,7 @@ public partial class Duel : Node2D
         }
     }
 
+    /// <summary>Godot her girdi olayında çağırır. Girdiyi açık olan ekrana (karakter, kasaba veya savaş) yönlendirir.</summary>
     public override void _Input(InputEvent e)
     {
         if(preview || b==null) return;
@@ -141,6 +158,7 @@ public partial class Duel : Node2D
         else if(k.Keycode==Key.Space || k.Keycode==Key.F && k.Pressed) CombatInput(k.Keycode==Key.F,!k.Pressed);
     }
 
+    /// <summary>Godot her karede çağırır (oyun döngüsü). Kasabada yürümeyi, savaşta Battle.Tick ile zamanı ilerletir ve ekranı günceller.</summary>
     public override void _Process(double delta)
     {
         float dt=Math.Min((float)delta,.06f);
@@ -172,6 +190,7 @@ public partial class Duel : Node2D
         if(tour) Tour();
     }
 
+    /// <summary>"preview" modunda savaşı kendi kendine oynatıp ekran görüntüleri alır ve arayüzü kontrol eder.</summary>
     void Preview()
     {
         if(clock<.65f) return;
@@ -217,8 +236,11 @@ public partial class Duel : Node2D
         }
     }
 
+    /// <summary>O anki ekranın görüntüsünü PNG olarak kaydeder.</summary>
     void Capture(string name) => GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath($"res://../{name}.png"));
+    /// <summary>0 ile 1 arasında yumuşak geçiş eğrisi. Animasyonlarda kullanılır.</summary>
     static float Slide(float t) => Mathf.SmoothStep(0,1,Math.Clamp(t,0,1));
+    /// <summary>Düşman saldırısının hangi animasyon karesinde olduğunu hesaplar (kalkış, aldatma, iniş).</summary>
     // Attack.png uses frame 15 for the raised pose and frame 20 for contact (one-based).
     int AttackFrame(float t)
     {
@@ -236,6 +258,7 @@ public partial class Duel : Node2D
         return Math.Clamp(15+(int)(4*(1-remaining/Swing.Downstroke)),15,19);
     }
 
+    /// <summary>Battle'ın o anki durumuna göre şövalyeyi, düşmanı, Nera'yı ve kamerayı konumlandırır, animasyon karelerini seçer.</summary>
     void Display()
     {
         PositionOpponents();
@@ -316,6 +339,7 @@ public partial class Duel : Node2D
         if(weaponView!=null) weaponView.Sync(b,false,h,clock,icons[(int)b.Hero.Equipped]);
     }
 
+    /// <summary>Gölgeli ve ortalanmış yazı çizer.</summary>
     void Text(string value,float x,float y,int size, Color color)
     {
         float w=font.GetStringSize(value,HorizontalAlignment.Left,-1,size).X;
@@ -323,6 +347,7 @@ public partial class Duel : Node2D
         DrawString(font,p+new Vector2(2,3),value,HorizontalAlignment.Left,-1,size,Colors.Black);
         DrawString(font,p,value,HorizontalAlignment.Left,-1,size,color);
     }
+    /// <summary>Can çubuğunu çizer. mirror ile sağ taraftaki düşman çubuğu ters çizilir.</summary>
     void Bar(int x,string name,int hp,int max,bool mirror)
     {
         Text(name,x+(mirror?246:174),48,22,Paper);
@@ -335,6 +360,7 @@ public partial class Duel : Node2D
             new Rect2(80,288,2014*ratio,135));
     }
 
+    /// <summary>Seçim aşamasındaki hamle çubuğunu (ağır vuruş, seri, öfke) çizer.</summary>
     void Actions()
     {
         // Sample the two end caps and three sockets of the six-slot strip.
@@ -364,6 +390,7 @@ public partial class Duel : Node2D
         Part(1102,126,1770,303);
     }
 
+    /// <summary>Godot çizim çağrısı. Savaş ekranının arayüzünü (can, öfke, sıra, hasar yazısı, zamanlama) çizer.</summary>
     public override void _Draw()
     {
         if(font==null) return;

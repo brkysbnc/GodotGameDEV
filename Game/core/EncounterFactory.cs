@@ -4,6 +4,7 @@ public static class EncounterFactory
 {
     static readonly IAttackPlan Melee = new MeleePlan(), Caster = new CasterPlan(), Warden = new WardenPlan();
 
+    /// <summary>Karşılaşmaya göre düşmanları can, hız, duruş ve saldırı planıyla (Strategy) birlikte üretir.</summary>
     public static Opponent[] Create(Encounter location) => location switch
     {
         Encounter.Vault => [new("KOR MUHAFIZI", 440, 10, 150, Warden)],
