@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 
 /// <summary>Savaşın geçtiği yer. EncounterFactory hangi düşmanların geleceğini buna göre seçer.</summary>
-public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid }
+public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid, Trail, Grove, Snare }
 /// <summary>Sırası gelen taraf: şövalye, Nera, Alara (avcı) veya düşman.</summary>
 public enum Fighter { Knight, Nera, Hunter, Enemy }
 /// <summary>Savaş aşamaları. Her birinin davranışı Battle.States.cs içindeki bir State sınıfındadır (State deseni). Sunum katmanı sadece bu enum değerini okur.</summary>

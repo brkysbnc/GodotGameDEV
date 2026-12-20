@@ -104,12 +104,76 @@ public static class BattleChecks
         finally { File.Delete(path); }
     }
 
+    /// <summary>Bir savaşı bütün düşmanları bir canda bırakıp alan saldırısıyla kazanır.</summary>
+    static void Sweep(Battle b)
+    {
+        for(int i=0;i<40 && b.Phase!=Phase.Choose;i++) b.Tick(.5f);
+        foreach(var e in b.Foes) e.Hp=1;
+        b.Current.Rage=Battle.MaxRage;
+        b.Select(Move.Fury);
+        b.Tick(.55f);
+        b.Tick(.8f);
+    }
+
+    /// <summary>Sisli Orman: bölge kilitleri, Observer ile ilerleme, Alara'nın katılması ve şifacı mantar.</summary>
+    static void Mistwood()
+    {
+        var hero=new Progress();
+        var campaign=new Campaign(hero);
+        var trail=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Trail);
+        var grove=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Grove);
+        var snare=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Snare);
+        Check(!campaign.Unlocked(Chapter.Mistwood) && !campaign.IsOpen(trail),"Forest needs Nera");
+        hero.Recruit();
+        Check(campaign.IsOpen(trail) && !campaign.IsOpen(grove),"Trail first");
+        Check(Campaign.Of(Chapter.Mistwood).Length==3 && hero.Cleared.Length==0,"Three forest regions");
+        var won=new Battle(hero,Encounter.Trail);
+        campaign.Track(won);
+        Sweep(won);
+        Check(won.Won && hero.Cleared.SequenceEqual(new[]{Encounter.Trail}) && campaign.IsOpen(grove) && campaign.Joined==null,"Victory opens the grove");
+
+        var grovefight=new Battle(hero,Encounter.Grove);
+        var shroom=grovefight.Foes[1];
+        Check(shroom.Plan is HealerPlan && grovefight.Order.Last()==3,"Slow healer acts last");
+        grovefight.Foes[0].Hp=50;
+        var plan=(HealerPlan)shroom.Plan;
+        var (target,amount)=plan.Support(new AttackContext(1,0,1,shroom,grovefight.Foes));
+        Check(target==grovefight.Foes[0] && amount==HealerPlan.Heal && target.Hp==80,"Healer mends the weakest ally");
+        target.Hp=target.MaxHp*3/4;
+        Check(plan.Support(new AttackContext(1,0,1,shroom,grovefight.Foes)).Amount==0,"Healer only mends the badly hurt");
+        campaign.Track(grovefight);
+        Sweep(grovefight);
+        Check(campaign.IsOpen(snare) && !hero.HunterJoined,"Snare opens");
+        var rescue=new Battle(hero,Encounter.Snare);
+        Check(rescue.Party.Length==2 && rescue.Foes.Length==3,"Alara is captive during the rescue");
+        campaign.Track(rescue);
+        Sweep(rescue);
+        Check(hero.HunterJoined && campaign.Joined==Fighter.Hunter && new Battle(hero).Party.Length==3,"Alara joins after the rescue");
+        var again=new Battle(hero,Encounter.Snare);
+        campaign.Track(again);
+        Sweep(again);
+        Check(campaign.Joined==null && hero.Cleared.Length==3,"No duplicate recruit or clear");
+        string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+        try
+        {
+            SaveGame.Store(path,hero);
+            var saved=SaveGame.Load(path);
+            Check(saved.Cleared.SequenceEqual(hero.Cleared) && saved.HunterJoined,"Campaign progress saved");
+            saved.Cleared=[Encounter.Trail,Encounter.Trail];
+            SaveGame.Store(path,saved);
+            try { SaveGame.Load(path); throw new Exception("Duplicate clear accepted"); }
+            catch(InvalidDataException) {}
+        }
+        finally { File.Delete(path); }
+    }
+
     /// <summary>Bütün testleri çalıştırır.</summary>
     public static void Run()
     {
         RelicPreview.CheckSwing();
         Tactics();
         Hunter();
+        Mistwood();
         var b = new Battle();
         int events=0;
         b.Hit += _ => events++;

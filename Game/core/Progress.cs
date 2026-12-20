@@ -70,6 +70,13 @@ public sealed record Progress : Member
 
     public bool MageJoined {get;set;}
     [JsonIgnore] public bool TowerOpen => MageJoined || Owned.Contains(Sword.Bone) || Owned.Contains(Sword.Ember);
+    /// <summary>En az bir kez kazanılan karşılaşmalar. Campaign bölge kilitlerini buna göre açar.</summary>
+    public Encounter[] Cleared {get;set;} = [];
+    /// <summary>Karşılaşmayı kazanılmış olarak işaretler.</summary>
+    public void MarkCleared(Encounter where)
+    {
+        if(!Cleared.Contains(where)) Cleared=Cleared.Append(where).ToArray();
+    }
     public Sword Equipped {get;set;}
     public Sword[] Owned {get;set;} = { Sword.Oath };
 
@@ -156,7 +163,8 @@ public static class SaveGame
            p.Hunter!=null && (!p.HunterJoined || Invalid(p.Hunter)) ||
            p.Owned==null || !p.Owned.Contains(Sword.Oath) || !p.Owned.Contains(p.Equipped) ||
            p.Owned.Any(id=>!Enum.IsDefined(id)) || p.Owned.Distinct().Count()!=p.Owned.Length ||
-           p.Loot?.Length!=4 || p.Loot.Any(n=>n<0))
+           p.Loot?.Length!=4 || p.Loot.Any(n=>n<0) ||
+           p.Cleared==null || p.Cleared.Any(id=>!Enum.IsDefined(id)) || p.Cleared.Distinct().Count()!=p.Cleared.Length)
             throw new InvalidDataException("Invalid progress");
         return p;
     }

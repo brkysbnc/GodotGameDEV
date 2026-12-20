@@ -3,12 +3,14 @@ using System;
 /// <summary>Planın karar vermek için ihtiyaç duyduğu bilgiler: tur, sıradaki desen numarası, düşmanın grup içindeki yeri ve kendisi.</summary>
 // STRATEGY: Düşmanın bu tur hangi saldırı serisini yapacağına kendi planı karar verir.
 // Battle düşmanın türünü bilmeden sadece Plan.Next(...) çağırır.
-public readonly record struct AttackContext(int Round, int Rolled, int Slot, Opponent Self);
+public readonly record struct AttackContext(int Round, int Rolled, int Slot, Opponent Self, Opponent[] Team);
 
 /// <summary>Strategy deseninin arayüzü. Her düşman türü bu arayüzü farklı uygular.</summary>
 public interface IAttackPlan
 {
     Swing[] Next(AttackContext context);
+    /// <summary>Saldırıdan önce takım arkadaşına destek (ör. iyileştirme). İyileştirilen düşmanı ve miktarı döndürür. Varsayılan: destek yok.</summary>
+    (Opponent Target, int Amount) Support(AttackContext context) => (null, 0);
 }
 
 /// <summary>Düşmanların vuruş tablosu (veri). Planlar bu tablolardan seçim yapar.</summary>
@@ -53,6 +55,30 @@ public sealed class CasterPlan : IAttackPlan
 {
     /// <summary>Büyü serilerini tur sırasıyla seçer.</summary>
     public Swing[] Next(AttackContext c) => AttackPatterns.Spells[(c.Round - 1) % AttackPatterns.Spells.Length];
+}
+
+/// <summary>Şifacı mantar. Sırası gelince canı en düşük arkadaşını iyileştirir, sonra tek vuruşla saldırır.</summary>
+public sealed class HealerPlan : IAttackPlan
+{
+    public const int Heal = 30;
+    const int HurtPercent = 60;
+    static readonly int[] Gentle = { 0, 3 };
+
+    /// <summary>Tek vuruşluk yavaş seriler arasında sırayla seçer.</summary>
+    public Swing[] Next(AttackContext c) => AttackPatterns.Melee[Gentle[(c.Round - 1) % Gentle.Length]];
+
+    /// <summary>Canı %60'ın altına inen, hayattaki en zayıf arkadaşı (kendisi hariç) iyileştirir.</summary>
+    public (Opponent Target, int Amount) Support(AttackContext c)
+    {
+        Opponent weakest = null;
+        foreach (var e in c.Team)
+            if (e != c.Self && e.Hp > 0 && e.Hp * 100 < e.MaxHp * HurtPercent &&
+                (weakest == null || (long)e.Hp * weakest.MaxHp < (long)weakest.Hp * e.MaxHp)) weakest = e;
+        if (weakest == null) return (null, 0);
+        int amount = Math.Min(Heal, weakest.MaxHp - weakest.Hp);
+        weakest.Hp += amount;
+        return (weakest, amount);
+    }
 }
 
 /// <summary>Kor Muhafızı (boss). Sabit bir döngü izler, canı yarıya inince öfkeli serilere geçer.</summary>

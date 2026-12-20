@@ -27,6 +27,9 @@ public sealed partial class Battle
     public bool Group => Foes.Length>1;
     public bool Cleared => Array.TrueForAll(Foes,e=>e.Hp==0);
     public int Mark {get;private set;}
+    /// <summary>Bu düşman sırasında bir düşmanın iyileştirdiği arkadaşı ve miktarı (sunum "+n" yazısı için).</summary>
+    public Opponent FoeHealed {get;private set;}
+    public int FoeHealing {get;private set;}
     public int TargetIndex => Turn==Fighter.Enemy?order[0]-Party.Length:Mark;
     public Opponent Foe => Foes[TargetIndex];
     public int EnemyHp { get=>Foe.Hp; set=>Foe.Hp=value; }
@@ -154,7 +157,9 @@ public sealed partial class Battle
         if(e.Broken) { e.Broken=false; e.BreakAge=0; e.Posture=e.Guard; }
         index=0;
         pattern=AttackPatterns.Roll(Round,pattern);
-        sequence=e.Plan.Next(new AttackContext(Round,pattern,TargetIndex,e));
+        var context=new AttackContext(Round,pattern,TargetIndex,e,Foes);
+        (FoeHealed,FoeHealing)=e.Plan.Support(context);
+        sequence=e.Plan.Next(context);
         if(e.Frozen)
         {
             sequence=(Swing[])sequence.Clone();
