@@ -6,10 +6,11 @@ Oyunun genel mimarisi için [MIMARI.md](MIMARI.md) dosyasına bak. Bu dosya, kod
 | --- | --- | --- |
 | State | `Battle.BattleState` ve 8 alt durum | `core/Battle.States.cs` |
 | Strategy (silah pasifleri) | `WeaponEffect`, `BleedingEffect`, `SentinelEffect`, `BoneEffect`, `MoonEffect`, `EmberEffect` | `core/WeaponEffect.cs` |
-| Strategy (düşman yapay zekâsı) | `IAttackPlan`, `MeleePlan`, `CasterPlan`, `WardenPlan` | `core/AttackPlan.cs` |
-| Factory | `EncounterFactory` | `core/EncounterFactory.cs` |
+| Strategy (parti üyelerinin hamleleri) | `MoveKit`, `KnightKit`, `NeraKit`, `HunterKit` | `core/Party.cs` |
+| Strategy (düşman yapay zekâsı) | `IAttackPlan`, `MeleePlan`, `CasterPlan`, `WardenPlan`, `HealerPlan` | `core/AttackPlan.cs` |
+| Factory | `EncounterFactory`, `PartyFactory` | `core/EncounterFactory.cs`, `core/Party.cs` |
 | Decorator | `IDamage`, `BaseDamage`, `DamageDecorator`, `FlatBonus`, `PercentBonus`, `CriticalHit` | `core/Damage.cs` |
-| Observer | `Battle.Hit`, `Battle.Finished` olayları, `Duel` aboneliği | `core/Battle.cs`, `Duel.cs` |
+| Observer | `Battle.Hit`, `Battle.Finished` olayları, `Duel` ve `Campaign` abonelikleri | `core/Battle.cs`, `core/Campaign.cs`, `Duel.cs` |
 
 ## State
 
@@ -45,6 +46,25 @@ Nöbetçi ve Kemik Dişi aynı kanama kuralını paylaştığı için bu davran�
 
 **Kazanç:** Yeni kılıç = `Gear` tablosuna bir satır + bir `WeaponEffect` alt sınıfı. `Battle` ve `Progress` değişmez (OCP).
 
+## Strategy · Parti üyelerinin hamle setleri
+
+**Sınıflar:** `MoveKit` (soyut strateji), `KnightKit` (Kara Şövalye), `NeraKit` (Nera), `HunterKit` (Alara). Savaştaki her üye bir `Ally` nesnesidir ve kendi kitini taşır.
+
+**Problem:** `Battle` partinin tam olarak "şövalye + Nera" olduğunu varsayıyordu. Can ve öfke `Hp`/`MageHp`, `KnightRage`/`MageRage` diye ikişer alandı, sıra slotları 0 ve 1 sabitti. Ağır vuruşun hasarı, serinin ritmi, seri bitince ne olacağı ve öfke saldırısı durum sınıflarında `b.Casting ? (Nera) : (şövalye)` dallarıyla seçiliyordu. Üçüncü bir karakter eklemek bu dalların hepsine üçüncü bir kol eklemek demekti.
+
+**Çözüm:** Karaktere göre değişen her kural `MoveKit`'e taşındı: taban hız, azami can, ağır vuruş zamanlaması ve hasarı, seri vuruşu, seri bitince yapılan iş, öfke saldırısı, parry iyileşmesi, hasar formülü ve vuruş etkileri. Durum sınıfları sadece sırası gelen üyenin kitini çağırır:
+
+```csharp
+var kit = b.acting.Kit;
+b.Damage += kit.ChainBeat(b.acting, perfect);
+if (b.Hits < b.Beats) return;
+kit.OnChainComplete(b, b.acting);   // şövalye öfke kazanır, Nera en zayıf üyeyi iyileştirir
+```
+
+Şövalyenin kiti kılıcın `WeaponEffect` stratejisine devreder, yani iki Strategy birlikte çalışır. Nera ile Alara aynı seviyeli hasar formülünü `MoveKit.LevelledDamage` içinde paylaşır (DRY, formül hâlâ Decorator zinciri).
+
+**Kazanç:** Alara bu yapıyla `Battle`'a ve durum sınıflarına dokunmadan, yeni bir `HunterKit` sınıfı olarak eklendi (OCP). Dördüncü üye de aynı şekilde gelir. Refactor sırasında eski testler hiç değişmeden geçti, yani oyunun davranışı korunarak yapıldı.
+
 ## Strategy · Düşman saldırı planı
 
 **Sınıflar:** `IAttackPlan`, `MeleePlan` (yakın dövüşçü), `CasterPlan` (büyücü), `WardenPlan` (Kor Muhafızı boss'u). Vuruş tabloları veri olarak `AttackPatterns` içinde.
@@ -59,7 +79,7 @@ sequence = e.Plan.Next(new AttackContext(Round, pattern, TargetIndex, e));
 
 Boss'un "canı yarıya inince öfkelen" kuralı artık `WardenPlan`'ın içinde. `Battle.Enraged` da aynı kuralı oradan okuyor.
 
-**Kazanç:** Yeni bir düşman davranışı (ör. iyileştiren bir şaman) yeni bir plan sınıfı olarak eklenir. `Battle` değişmez.
+**Kazanç:** Yeni bir düşman davranışı yeni bir plan sınıfı olarak eklenir. `Battle` değişmez. Bunu Sisli Orman'daki şifacı mantarla yaptık: `HealerPlan`, saldırmadan önce canı %60'ın altına inen arkadaşını iyileştirir. Bunun için arayüze varsayılan gövdeli bir `Support` metodu eklendi. Diğer planlar onu hiç yazmaz (varsayılan: destek yok), yani mevcut planlar değişmedi.
 
 ## Factory
 
@@ -69,7 +89,9 @@ Boss'un "canı yarıya inince öfkelen" kuralı artık `WardenPlan`'ın içinde.
 
 **Çözüm:** Düşman üretimi tek bir fabrika metoduna taşındı. `Battle` sadece `Foes = EncounterFactory.Create(Location);` der. Fabrika, düşmanı doğru `IAttackPlan` stratejisiyle birlikte kurar, yani Strategy ile birlikte çalışır.
 
-**Kazanç:** Yeni bir karşılaşma eklemek ya da düşman dengesini ayarlamak sadece bu dosyayı değiştirir (SRP). `Battle` somut düşman listesini bilmez.
+**Kazanç:** Yeni bir karşılaşma eklemek ya da düşman dengesini ayarlamak sadece bu dosyayı değiştirir (SRP). `Battle` somut düşman listesini bilmez. Sisli Orman'ın üç karşılaşması (Goblin Patikası, Mantar Korusu, Avcı Kapanı) buraya üç satır olarak eklendi.
+
+**PartyFactory** aynı fikri oyuncu tarafına uygular: kayıttaki ilerlemeye göre partiyi (şövalye, katıldıysa Nera ve Alara) doğru `MoveKit` ile kurar. `Battle` sadece `Party = PartyFactory.Create(Hero);` der.
 
 ## Decorator
 
@@ -106,4 +128,11 @@ b.Hit += target => { ... ses, sarsıntı, hasar yazısı ... };
 
 `Finished` olayı bu güncellemeyle eklendi. Önceden `Duel` her karede "savaş az önce mi bitti?" diye durumu yokluyordu (polling). Artık savaş bittiği anda haber veriyor.
 
-**Kazanç:** Core katmanı Presentation'ı hiç referans almıyor (DIP, katman kuralı). Yeni bir tepki (ör. başarım sistemi) eklemek için savaş koduna dokunmadan yeni bir abone eklemek yeterli.
+**Kazanç:** Core katmanı Presentation'ı hiç referans almıyor (DIP, katman kuralı). Yeni bir tepki eklemek için savaş koduna dokunmadan yeni bir abone eklemek yeterli.
+
+**Campaign aboneliği:** Hikâye ilerlemesi tam olarak böyle eklendi. `Campaign` (core) `Finished` olayına abone olur, kazanılan bölgeyi `Progress.Cleared` listesine yazar ve Avcı Kapanı kurtarıldığında Alara'yı ekibe katar. `Battle` hikâyeyi, bölgeleri veya Alara'yı hiç bilmez. `Duel`, `Campaign`'i kendi aboneliğinden önce bağlar, böylece kayıt hikâyedeki değişikliği de içerir:
+
+```csharp
+campaign.Track(b);                  // önce hikâye
+b.Finished += OnBattleFinished;     // sonra kayıt ve sonuç ekranı
+```

@@ -224,7 +224,7 @@ public partial class Duel
                 DrawRect(new Rect2(0,715-i*5,1280,5),new Color(Ink,1-i*.025f));
             }
             Text("KÜL GEÇİDİ",640,54,34,Gold);
-            Text("KARA YEMİN    v0.6",640,83,16,Paper);
+            Text("KARA YEMİN    v0.7",640,83,16,Paper);
             Text($"SV. {b.Hero.Level}    {b.Hero.Weapon.Name}",174,53,21,Paper);
             Text($"{b.Hero.Gold} ALTIN",1130,53,21,Gold);
             Text(b.Hero.HunterJoined?"Ekip   3 / 4   ·   Nera, Alara":b.Hero.MageJoined?(b.Hero.Cleared.Contains(Encounter.Trail)?"Ekip   2 / 4   ·   Nera":"Yeni bölüm   Sisli Orman"):b.Hero.TowerOpen?"Yeni görev   Büyücü Kulesi":"Görev   Kemik Bekçisi",

@@ -20,6 +20,19 @@ Düşman canının altındaki mavi çubuk duruşu gösterir. Kusursuz ağır sal
 - **Zehir** Baldıran Asası ile kusursuz Zehir Mührü, üç düşman hamlesi boyunca hedefin azami canının %5'i kadar hasar verir.
 - **Sersemleme** Gece Yarığı, hayatta kalan düşmanlara bir hamle kaybettirir.
 
+## v0.7 • Sisli Orman ve Alara
+
+Nera katıldıktan sonra haritada **TAB** ile Sisli Orman sayfasına geç. Bölgeler sırayla açılır: **Goblin Patikası** (iki goblin), **Mantar Korusu** (goblin ve şifacı mantar) ve **Avcı Kapanı** (goblin, uçan göz ve mantar). Mantar, canı %60'ın altına inen arkadaşını sırası gelince 30 can iyileştirir. Avcı Kapanı'nı ilk kez geçince avcı **Alara** ekibe katılır. Bütün bölgeler tekrar oynanabilir.
+
+Alara partinin en hızlısıdır (taban hız 16).
+
+- **Delici Mızrak** için Space'i tut ve erken bırak (0,9 sn). Kusursuz atış hedefe iki **iz** bırakır.
+- **Mızrak Yağmuru** için 2'ye bas ve üç kez zamanında Space'e bas. Bütün düşmanlara iner.
+- **Avcı Kapanı** öfke 100 iken 3. Bütün düşmanlara iner ve hepsine iki iz bırakır.
+- **İz** taşıyan düşman sonraki her darbeden %25 fazla hasar alır, her darbede bir iz silinir.
+
+Karakter ekranında **Tab** şövalye, Nera ve Alara arasında geçer.
+
 ## Büyücü Kulesi ve parti savaşları
 
 Kemik Bekçisi'ni veya Kor Muhafızı'nı yendikten sonra haritadaki Büyücü Kulesi açılır. Önceki kayıtta Kemik Dişi ya da Kor Yarası varsa doğrudan girebilirsin. Mühürdar'ın asasını ve üzerindeki büyünün yönünü izle. Savunma için F veya Space kullan. İlk zaferde Nera kalıcı olarak ekibe katılır.
@@ -68,6 +81,9 @@ Zaferden ve stat onayından sonra oyun otomatik kaydeder. Yenilgide ilerlemen ko
 ## Görseller ve sesler
 
 - LuizMelo • [Evil Wizard 3](https://luizmelo.itch.io/evil-wizard-3) ve [Evil Wizard 2](https://luizmelo.itch.io/evil-wizard-2) · Mühürdar ve Nera animasyonları, CC0. Lisanslar art/warden ve art/ally klasörlerinde.
+
+- LuizMelo • [Huntress](https://luizmelo.itch.io/huntress) · Alara'nın animasyonları, CC0, art/hunter/License.txt
+- LuizMelo • [Monsters Creatures Fantasy](https://luizmelo.itch.io/monsters-creatures-fantasy) · goblin, mantar ve uçan göz, CC0, art/creatures/License.txt
 
 - [Quaternius — Medieval Village MegaKit Standard](https://quaternius.itch.io/medieval-village-megakit) · CC0, art/village/License_Standard.txt
 - [Amanz — Fantasy Map Assets Pack Lite](https://amanz.itch.io/fantasy-map-assets-pack-lite) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Seçili görseller kaynak klasöründe değişmeden yer alır. Oyunda ölçeklenip katmanlar halinde birleştirilir.

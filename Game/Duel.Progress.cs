@@ -276,6 +276,6 @@ public partial class Duel
         Text("ENTER   Onayla",704,578,21,Dirty?Gold:Steel);
         Text(Dirty?"ESC   Geri al":Ended?"R   Kasaba":"C   Geri dön",994,578,21,Paper);
         Text(Joined.Length>1?(Dirty?"ENTER   Kaydet    /    ESC   Geri al":"TAB   Karakter değiştir     /     Yön tuşları   Puan ver"):"Yön tuşlarıyla seç ve dağıt  /  Fareyle - veya +",846,621,16,Steel);
-        if(saveError=="") Text(Dirty?"Değişiklikleri onayla":noticeUntil>clock?"Kaydedildi":"KARA YEMİN    v0.6",640,690,18,Dirty?Gold:Ice);
+        if(saveError=="") Text(Dirty?"Değişiklikleri onayla":noticeUntil>clock?"Kaydedildi":"KARA YEMİN    v0.7",640,690,18,Dirty?Gold:Ice);
     }
 }

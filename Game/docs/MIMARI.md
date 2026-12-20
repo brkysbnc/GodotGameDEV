@@ -17,6 +17,7 @@ Oyun iki katmana ayrılır. Bağımlılık tek yönlüdür: Presentation, Core'u
 ┌───────────────┴──────────────────────────────────────────────┐
 │ CORE (saf C#, "using Godot" yok)                             │
 │ Battle (+ States, Tactics), Opponent, EncounterFactory       │
+│ Ally, MoveKit stratejileri, PartyFactory, Campaign           │
 │ IAttackPlan stratejileri, WeaponEffect stratejileri          │
 │ IDamage dekoratörleri, Progress / Member, Gear, SaveGame     │
 └──────────────────────────────────────────────────────────────┘
@@ -36,7 +37,7 @@ Savaş bir sonlu durum makinesidir: Seçim → Şarj / Seri → Vuruş → Düş
 
 ## 4. Sıra tabanlı savaş ve inisiyatif
 
-Her turda hayattaki bütün karakterler (şövalye, Nera, düşmanlar) hız statına göre sıralanır (`Battle.BuildOrder`). Sırası gelen oynar, ölen sıradan çıkar, sıra bitince yeni tur başlar. Sıradaki birimler numaralı "slot"larla tutulur: 0 şövalye, 1 Nera, 2 ve sonrası düşmanlar.
+Her turda hayattaki bütün karakterler (şövalye, Nera, Alara, düşmanlar) hız statına göre sıralanır (`Battle.BuildOrder`). Sırası gelen oynar, ölen sıradan çıkar, sıra bitince yeni tur başlar. Sıradaki birimler numaralı "slot"larla tutulur: önce `Battle.Party` dizisindeki üyeler (0 şövalye, sonra katılanlar), ardından düşmanlar. `IsAlly(slot)` ve `FoeIndex(slot)` bu dönüşümü tek yerde yapar. Düşman, hayattaki üyeler arasında turlara göre sırayla hedef seçer.
 
 ## 5. Veri güdümlü tasarım (Data-Driven)
 
@@ -45,21 +46,25 @@ Dengeyi kodun içine gömmek yerine tablolar kullanılır:
 - `Gear` tablosu: kılıçların adı, fiyatı, gücü, seri uzunluğu, temposu ve pasif etkisi.
 - `AttackPatterns` tabloları: düşmanların vuruş serileri (`Swing` kayıtları: kalkış, bekleme, hasar, aldatma).
 - `EncounterFactory`: hangi karşılaşmada hangi düşmanların hangi statlarla geldiği.
+- `Campaign.Regions`: haritadaki bölgeler. Hangi bölümde oldukları, haritadaki yerleri, hangi bölgeden sonra açıldıkları ve açıklamaları. Harita sayfası bu tablodan çizilir.
+- `Campaign.MistwoodIntro`, `Campaign.SnareGate`: bölge öncesi hikâye satırları.
+
+Yeni bir bölge veya bölüm eklemek büyük ölçüde bu tablolara satır eklemektir.
 
 Denge ayarı yapmak için çoğu zaman sadece bu tabloları değiştirmek yeterli.
 
 ## 6. Kayıt sistemi (Persistence)
 
-`Progress` (şövalye) ve `Member` (Nera) kayıtları `SaveGame` ile JSON olarak `user://progress.json` dosyasına yazılır. Yazma önce geçici dosyaya yapılır, sonra asıl dosyanın yerine taşınır. Böylece oyun yazarken kapanırsa kayıt bozulmaz. Yüklerken bütün değerler doğrulanır, eski sürüm kayıtları yeni biçime taşınır (ör. 5 stattan 6 stata geçiş).
+`Progress` (şövalye), `Member` (Nera ve Alara) kayıtları ve yenilen bölgeler (`Cleared`) `SaveGame` ile JSON olarak `user://progress.json` dosyasına yazılır. Yazma önce geçici dosyaya yapılır, sonra asıl dosyanın yerine taşınır. Böylece oyun yazarken kapanırsa kayıt bozulmaz. Yüklerken bütün değerler doğrulanır, eski sürüm kayıtları yeni biçime taşınır (ör. 5 stattan 6 stata geçiş).
 
 ## 7. Ekip çalışması için modüler dosyalar
 
-`Duel` büyük bir sunum sınıfı olduğu için C# `partial class` ile konularına göre dosyalara bölündü: `Duel.Town.cs` (kasaba, demirci, harita ve sayfa geçişleri), `Duel.Tower.cs` (Nera, Mühürdar ve büyü efektleri), `Duel.Progress.cs` (karakter ekranı ve kayıt), `Duel.Tactics.cs` (düşman yerleşimi, hedef ve sıra göstergesi), `Duel.Timing.cs` (zamanlama göstergeleri). `Battle` da aynı şekilde `Battle.cs`, `Battle.States.cs` ve `Battle.Tactics.cs` olarak bölündü. İki kişi aynı anda farklı dosyalarda çalışabildiği için Git çakışmaları azalır.
+`Duel` büyük bir sunum sınıfı olduğu için C# `partial class` ile konularına göre dosyalara bölündü: `Duel.Town.cs` (kasaba, demirci, harita ve sayfa geçişleri), `Duel.Tower.cs` (Nera, Mühürdar ve büyü efektleri), `Duel.Progress.cs` (karakter ekranı ve kayıt), `Duel.Tactics.cs` (düşman yerleşimi, hedef ve sıra göstergesi), `Duel.Timing.cs` (zamanlama göstergeleri), `Duel.Hunter.cs` (Alara ve üç kişilik parti), `Duel.Forest.cs` (Sisli Orman haritası, yaratık görselleri ve hikâye ekranları). `Battle` da aynı şekilde `Battle.cs`, `Battle.States.cs` ve `Battle.Tactics.cs` olarak bölündü. İki kişi aynı anda farklı dosyalarda çalışabildiği için Git çakışmaları azalır.
 
 ## 8. Kullanılan prensipler
 
 - **SRP:** Hasar hesabı `IDamage` zincirinde, düşman üretimi `EncounterFactory`'de, her aşamanın kuralı kendi durum sınıfında.
-- **OCP:** Yeni kılıç, düşman davranışı, hasar etkisi veya savaş aşaması yeni bir sınıf olarak eklenir.
-- **LSP:** Bütün `WeaponEffect`, `IAttackPlan`, `BattleState` alt sınıfları üst türün yerine geçebilir.
+- **OCP:** Yeni kılıç, düşman davranışı, parti üyesi, hasar etkisi veya savaş aşaması yeni bir sınıf olarak eklenir.
+- **LSP:** Bütün `WeaponEffect`, `MoveKit`, `IAttackPlan`, `BattleState` alt sınıfları üst türün yerine geçebilir.
 - **ISP:** `IDamage` ve `IAttackPlan` tek metotlu, küçük arayüzler.
-- **DIP:** `Battle` somut düşman ya da kılıç türlerine değil, `IAttackPlan` ve `WeaponEffect` soyutlamalarına bağlı. Core, Presentation'a değil olaylara bağlı.
+- **DIP:** `Battle` somut düşman, kılıç ya da karakter türlerine değil, `IAttackPlan`, `WeaponEffect` ve `MoveKit` soyutlamalarına bağlı. Core, Presentation'a değil olaylara bağlı.
