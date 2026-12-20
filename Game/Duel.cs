@@ -65,7 +65,7 @@ public partial class Duel : Node2D
             LoadMagic();
             weaponView=new RelicPreview { Arena=yard,Town=town };
             AddChild(weaponView);
-            Go(Page.Town);
+            Go(tour?Page.Town:Page.Menu);
         }
     }
 
@@ -133,6 +133,7 @@ public partial class Duel : Node2D
             return;
         }
         if(draft!=null) { StatInput(e); return; }
+        if(MenuOpen) { MenuInput(e); return; }
         if(page!=Page.Fight) { TownInput(e); return; }
         if(b.Group && b.Phase==Phase.Choose && e is InputEventMouseButton {Pressed:true, ButtonIndex:MouseButton.Left} mouse)
         {
@@ -166,7 +167,7 @@ public partial class Duel : Node2D
         if(page!=Page.Fight)
         {
             float axis=0;
-            if(page==Page.Town && draft==null)
+            if(page==Page.Town && draft==null && !paused)
                 axis=(Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0)-(Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0);
             town.Walk(axis,dt,clock);
             weaponView.Sync(b,true,axis==0?32:160+(int)(clock*20)%12,clock,icons[(int)b.Hero.Equipped]);
@@ -394,7 +395,12 @@ public partial class Duel : Node2D
     public override void _Draw()
     {
         if(font==null) return;
-        if(page!=Page.Fight) { DrawTown(); return; }
+        if(page!=Page.Fight)
+        {
+            DrawTown();
+            if(MenuOpen) DrawMenu();
+            return;
+        }
         for(int i=0;i<50;i++)
         {
             float u=(clock*(10+i%11)+37*i)%260;
