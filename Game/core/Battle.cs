@@ -3,8 +3,8 @@ using System.Linq;
 
 /// <summary>Savaşın geçtiği yer. EncounterFactory hangi düşmanların geleceğini buna göre seçer.</summary>
 public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid }
-/// <summary>Sırası gelen taraf: şövalye, Nera veya düşman.</summary>
-public enum Fighter { Knight, Nera, Enemy }
+/// <summary>Sırası gelen taraf: şövalye, Nera, Alara (avcı) veya düşman.</summary>
+public enum Fighter { Knight, Nera, Hunter, Enemy }
 /// <summary>Savaş aşamaları. Her birinin davranışı Battle.States.cs içindeki bir State sınıfındadır (State deseni). Sunum katmanı sadece bu enum değerini okur.</summary>
 public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, Stagger, End }
 /// <summary>Oyuncunun hamlesi (Heavy, Chain, Fury) veya savunma sonucu (Dodge, Parry, Miss).</summary>
@@ -91,6 +91,7 @@ public sealed partial class Battle
         Hero=hero ?? new Progress();
         Location=location;
         if(Hero.MageJoined) Hero.Recruit();
+        if(Hero.HunterJoined) Hero.RecruitHunter();
         Party=PartyFactory.Create(Hero);
         acting=defending=Knight;
         SetupTeam();

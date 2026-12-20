@@ -12,12 +12,12 @@ public sealed class Opponent(string name,int hp,int speed,int guard,IAttackPlan 
     public readonly int MaxHp=hp, Speed=speed, Guard=guard;
     public readonly IAttackPlan Plan=plan;
     public bool Caster => Plan is CasterPlan;
-    public int Hp=hp, Posture=guard, Burn, Bleed, Poison, LastDamage;
+    public int Hp=hp, Posture=guard, Burn, Bleed, Poison, Marked, LastDamage;
     public bool Frozen, Stunned, Broken;
     public float BreakAge;
     public string Effects => (Stunned && !Broken?"SERSEM  ":"")+
         (Frozen?"BUZ  ":"")+(Burn>0?$"KOR {Burn}  ":"")+
-        (Bleed>0?$"KAN ×{Bleed}  ":"")+(Poison>0?$"ZEHİR {Poison}":"");
+        (Bleed>0?$"KAN ×{Bleed}  ":"")+(Poison>0?$"ZEHİR {Poison}  ":"")+(Marked>0?$"İZ ×{Marked}":"");
 }
 
 /// <summary>Battle'ın taktik kısmı: hedef seçimi, inisiyatif sırası, tur akışı ve vuruşların düşmana uygulanması.</summary>
@@ -164,10 +164,14 @@ public sealed partial class Battle
         PrepareSwing();
     }
 
-    /// <summary>Düşmana hasar verir ve duruşunu azaltır. Duruşu sıfırlanan düşman kırılır ve sersemler. Kırık düşman %50 fazla hasar alır.</summary>
+    /// <summary>
+    /// Düşmana hasar verir ve duruşunu azaltır. Duruşu sıfırlanan düşman kırılır ve sersemler. Kırık düşman %50 fazla hasar alır.
+    /// Avcı izi taşıyan düşman %25 fazla hasar alır ve her darbede bir iz silinir.
+    /// </summary>
     void Hurt(Opponent enemy,int amount,int pressure)
     {
         if(enemy.Broken) amount=amount*3/2;
+        if(enemy.Marked>0) { amount=amount*5/4; enemy.Marked--; }
         enemy.LastDamage=amount;
         enemy.Hp=Math.Max(0,enemy.Hp-amount);
         if(enemy.Broken || enemy.Hp==0) return;

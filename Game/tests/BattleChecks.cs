@@ -70,11 +70,46 @@ public static class BattleChecks
         Check(burn.Won && burn.Hero.Gold==burn.GoldEarned,"Burn victory rewarded");
     }
 
+    /// <summary>Üç kişilik parti: Alara'nın sırası, alan serisi, iz etkisi ve kaydı.</summary>
+    static void Hunter()
+    {
+        var team=new Progress { MageJoined=true };
+        team.RecruitHunter();
+        var hunt=new Battle(team,Encounter.Patrol);
+        Check(hunt.Party.Length==3 && hunt.Turn==Fighter.Hunter && hunt.Order[0]==2,"Fastest hunter acts first");
+        Check(hunt.Order.SequenceEqual(new[]{2,0,4,1,3}),"Three-member initiative");
+        Attack(hunt);
+        Check(hunt.Foes[0].Marked==HunterKit.MarkOnPerfect && hunt.Foes[0].LastDamage==46,"Perfect arrow marks the target");
+        Check(hunt.Turn==Fighter.Knight && hunt.Member(Fighter.Hunter).Rage==16 && hunt.Rage==0,"Hunter rage is separate");
+        Attack(hunt);
+        Check(hunt.Foes[0].Marked==HunterKit.MarkOnPerfect-1 && hunt.Foes[0].LastDamage==45,"Mark adds a quarter and fades");
+        var rain=new Battle(team,Encounter.Raid);
+        Attack(rain,true);
+        Check(Array.TrueForAll(rain.Foes,e=>e.LastDamage>0) && rain.Healing==0,"Arrow rain hits every enemy");
+        var pinned=new Battle(team,Encounter.Patrol);
+        pinned.Member(Fighter.Hunter).Rage=Battle.MaxRage;
+        pinned.Select(Move.Fury);
+        pinned.Tick(.55f);
+        Check(Array.TrueForAll(pinned.Foes,e=>e.Marked==HunterKit.MarkOnFury),"Hunter's snare marks everyone");
+        string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+        try
+        {
+            team.Hunter.Spend(Stat.Speed);
+            SaveGame.Store(path,new Progress { HunterJoined=true, Hunter=new Member { Level=2, Stats=[0,0,0,0,0,1] } });
+            var saved=SaveGame.Load(path);
+            Check(saved.HunterJoined && saved.Hunter.Stats[5]==1 && new Battle(saved).Member(Fighter.Hunter)!=null,"Hunter saved");
+            File.WriteAllText(path,"""{"Level":3,"Xp":5,"Gold":1,"Stats":[0,0,0,0,0,0],"Loot":[0,0,0,0],"HunterJoined":true}""");
+            Check(SaveGame.Load(path).Hunter.Level==3,"Hunter starts at the knight's level");
+        }
+        finally { File.Delete(path); }
+    }
+
     /// <summary>Bütün testleri çalıştırır.</summary>
     public static void Run()
     {
         RelicPreview.CheckSwing();
         Tactics();
+        Hunter();
         var b = new Battle();
         int events=0;
         b.Hit += _ => events++;

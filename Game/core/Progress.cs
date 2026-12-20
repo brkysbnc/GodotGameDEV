@@ -55,6 +55,15 @@ public sealed record Progress : Member
         Nera ??=new Member {Level=Level};
     }
     [JsonIgnore] public int NeraMax => Nera==null?0:72+4*(Nera.Level-1)+8*Nera.Stats[1];
+    public Member Hunter {get;set;}
+    public bool HunterJoined {get;set;}
+    /// <summary>Alara'yı ekibe katar. İlk katıldığında şövalyenin seviyesinden başlar.</summary>
+    public void RecruitHunter()
+    {
+        HunterJoined=true;
+        Hunter ??=new Member {Level=Level};
+    }
+    [JsonIgnore] public int HunterMax => Hunter==null?0:84+5*(Hunter.Level-1)+8*Hunter.Stats[1];
     [JsonIgnore] public StaffGear StaffGear => StaffGear.Of(VenomStaff);
     [JsonIgnore] public string Staff => StaffGear.Name;
     [JsonRequired] public int[] Loot {get;set;} = new int[4];
@@ -115,11 +124,12 @@ public sealed record Progress : Member
         new PercentBonus(new BaseDamage(damage),-EndurancePercent*Stats[(int)Stat.Endurance])
             .Roll().Resolve(MidpointRounding.AwayFromZero);
 
-    /// <summary>Zafer ödülünü verir: iki üyeye de XP, altın ve rastgele nadirlikte bir ganimet.</summary>
+    /// <summary>Zafer ödülünü verir: bütün üyelere XP, altın ve rastgele nadirlikte bir ganimet.</summary>
     public Rarity Award(int gold)
     {
         GainXp();
         Nera?.GainXp();
+        Hunter?.GainXp();
         Gold+=gold;
         int roll=Random.Shared.Next(100);
         var item=roll<5 ? Rarity.Legendary : roll<20 ? Rarity.Epic : roll<50 ? Rarity.Rare : Rarity.Common;
@@ -139,9 +149,11 @@ public static class SaveGame
         catch(FileNotFoundException) { return new Progress(); }
         if(p?.Stats?.Length==5) p.Stats=p.Stats.Append(0).ToArray();
         if(p?.MageJoined==true) p.Recruit();
+        if(p?.HunterJoined==true) p.RecruitHunter();
         static bool Invalid(Member m) => m.Level is <1 or >100000 || m.Xp<0 || m.Xp>=m.NextXp ||
             m.Stats?.Length!=6 || m.Stats.Where((n,i)=>n<0 || n>Math.Min(Member.Cap((Stat)i),300000)).Any() || m.Points<0;
         if(p==null || Invalid(p) || p.Gold<0 || p.Nera!=null && (!p.MageJoined || Invalid(p.Nera)) ||
+           p.Hunter!=null && (!p.HunterJoined || Invalid(p.Hunter)) ||
            p.Owned==null || !p.Owned.Contains(Sword.Oath) || !p.Owned.Contains(p.Equipped) ||
            p.Owned.Any(id=>!Enum.IsDefined(id)) || p.Owned.Distinct().Count()!=p.Owned.Length ||
            p.Loot?.Length!=4 || p.Loot.Any(n=>n<0))

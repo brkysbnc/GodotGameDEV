@@ -56,6 +56,19 @@ public abstract class MoveKit
             .Roll().Resolve(MidpointRounding.ToEven);
     /// <summary>Vuruş bir düşmana isabet edince ek etkileri uygular (kanama, donma, sersemleme...).</summary>
     public virtual void OnHit(Battle b, Ally self, Opponent enemy, Move move, bool perfect, bool fullChain) {}
+
+    /// <summary>
+    /// Kılıcı olmayan üyelerin ortak hasar formülü: seviye bonusu + stat yüzdesi + kritik.
+    /// Decorator deseni: taban hasar FlatBonus, PercentBonus ve CriticalHit ile sarılır. Nera ve Alara bunu paylaşır (DRY).
+    /// </summary>
+    protected static int LevelledDamage(Ally self, int amount, bool counter, bool critical)
+    {
+        IDamage hit = new FlatBonus(new BaseDamage(amount), self.Stats.Level * Battle.MageLevelBonus);
+        hit = new PercentBonus(hit, counter ? Member.MasteryPercent * self.Stat(global::Stat.Mastery)
+            : Member.StrengthPercent * self.Stat(global::Stat.Strength));
+        if (critical) hit = new CriticalHit(hit);
+        return hit.Roll().Resolve(MidpointRounding.ToEven);
+    }
 }
 
 /// <summary>Kara Şövalye. Hamleleri ve pasifi kuşandığı kılıçtan (Gear ve WeaponEffect) gelir.</summary>
@@ -100,15 +113,8 @@ public sealed class NeraKit : MoveKit
     public override int FuryDamage => 86;
     public override string FuryLabel => "GECE YARIĞI";
 
-    /// <summary>Büyü hasarı: seviye bonusu + stat yüzdesi + kritik (Decorator zinciri).</summary>
-    public override int Outgoing(Ally self, int amount, bool counter, bool critical)
-    {
-        IDamage spell = new FlatBonus(new BaseDamage(amount), self.Stats.Level * Battle.MageLevelBonus);
-        spell = new PercentBonus(spell, counter ? Member.MasteryPercent * self.Stat(Stat.Mastery)
-            : Member.StrengthPercent * self.Stat(Stat.Strength));
-        if (critical) spell = new CriticalHit(spell);
-        return spell.Roll().Resolve(MidpointRounding.ToEven);
-    }
+    public override int Outgoing(Ally self, int amount, bool counter, bool critical) =>
+        LevelledDamage(self, amount, counter, critical);
 
     public override void OnHit(Battle b, Ally self, Opponent enemy, Move move, bool perfect, bool fullChain)
     {
@@ -124,18 +130,47 @@ public sealed class NeraKit : MoveKit
 }
 
 /// <summary>
+/// Alara, avcı. En hızlı üye. Okları düşmanı izler: izli düşman sonraki darbelerden %25 fazla hasar alır.
+/// Ok Yağmuru bütün düşmanlara iner, Avcı Kapanı hepsini izler.
+/// </summary>
+public sealed class HunterKit : MoveKit
+{
+    public const int MarkOnPerfect = 2, MarkOnFury = 2;
+    public override int BaseSpeed => 16;
+    public override int MaxHp(Ally self) => self.Hero.HunterMax;
+    public override int Beats(Ally self) => 3;
+    public override float Pace(Ally self) => .5f;
+    public override float HeavyTiming => .9f;
+    public override int HeavyDamage(bool perfect, bool good) => perfect ? 44 : good ? 28 : 10;
+    public override int ChainBeat(Ally self, bool perfect) => perfect ? 12 : 8;
+    public override string ChainLabel(Ally self) => "OK YAĞMURU";
+    public override bool ChainIsArea => true;
+    public override int FuryDamage => 64;
+    public override string FuryLabel => "AVCI KAPANI";
+    public override int Outgoing(Ally self, int amount, bool counter, bool critical) =>
+        LevelledDamage(self, amount, counter, critical);
+
+    public override void OnHit(Battle b, Ally self, Opponent enemy, Move move, bool perfect, bool fullChain)
+    {
+        if (move == Move.Fury) enemy.Marked = Math.Max(enemy.Marked, MarkOnFury);
+        else if (move == Move.Heavy && perfect) enemy.Marked = Math.Max(enemy.Marked, MarkOnPerfect);
+    }
+}
+
+/// <summary>
 /// FACTORY: Oyuncunun ilerlemesine göre savaşa girecek parti üyelerini kitleriyle birlikte üretir.
 /// Battle hangi karakterin hangi kitle geldiğini bilmez. Yeni üye eklemek sadece bu sınıfı değiştirir.
 /// </summary>
 public static class PartyFactory
 {
-    static readonly MoveKit Knight = new KnightKit(), Nera = new NeraKit();
+    static readonly MoveKit Knight = new KnightKit(), Nera = new NeraKit(), Hunter = new HunterKit();
 
     /// <summary>Parti üyelerini sıra slotu düzeninde (0 şövalye, sonra katılanlar) ve tam canla üretir.</summary>
     public static Ally[] Create(Progress hero)
     {
         var party = new List<Ally> { new(Fighter.Knight, hero, hero, Knight) };
         if (hero.MageJoined) party.Add(new(Fighter.Nera, hero, hero.Nera, Nera));
+        if (hero.HunterJoined) party.Add(new(Fighter.Hunter, hero, hero.Hunter, Hunter));
         foreach (var ally in party) ally.Hp = ally.MaxHp;
         return party.ToArray();
     }
