@@ -36,13 +36,14 @@ public sealed partial class Battle
             if (move == Move.Fury && b.Rage < MaxRage) return;
             b.Move = move;
             b.Hits = b.Damage = b.Healing = 0;
-            b.HealMage = b.perfectStrike = false;
+            b.HealTarget = null;
+            b.perfectStrike = false;
             b.attacks += move == Move.Chain ? b.Beats : move == Move.Heavy ? 1 : 0;
             b.Result = "";
             if (move == Move.Fury)
             {
                 b.Rage = 0;
-                b.Strike(b.Casting ? 86 : 55, b.Casting ? "GECE YARIĞI" : "KÜL FIRTINASI");
+                b.Strike(b.acting.Kit.FuryDamage, b.acting.Kit.FuryLabel);
             }
             else b.Begin(move == Move.Chain ? Phase.Combo : Phase.Charge);
         }
@@ -51,9 +52,9 @@ public sealed partial class Battle
     /// <summary>Ağır vuruş: tuş basılı tutulur, doğru anda bırakılır.</summary>
     sealed class ChargeState : BattleState
     {
-        const float Timeout = 1.48f, MageTiming = 1.18f;
+        const float Timeout = 1.48f;
         public override Phase Id => Phase.Charge;
-        public override float Target(Battle b) => b.Casting ? MageTiming : HeavyTarget;
+        public override float Target(Battle b) => b.acting.Kit.HeavyTiming;
 
         public override void Input(Battle b, bool parry, bool release, float error)
         {
@@ -61,8 +62,9 @@ public sealed partial class Battle
             bool perfect = b.perfectStrike = error <= HeavyPerfect;
             bool good = error <= HeavyGood;
             if (perfect) b.PerfectHits++;
-            int burn = perfect && !b.Casting ? b.Hero.FireBonus : 0;
-            int amount = perfect ? (b.Casting ? 54 : HeavyBase) : good ? (b.Casting ? 33 : 24) : 10;
+            var kit = b.acting.Kit;
+            int burn = perfect ? kit.PerfectHeavyBonus(b.acting) : 0;
+            int amount = kit.HeavyDamage(perfect, good);
             b.Strike(amount, burn > 0 ? $"KOR +{burn}" : perfect ? "KUSURSUZ" : good ? "İYİ" : "ZAYIF");
             b.Damage += burn;
         }
@@ -76,7 +78,6 @@ public sealed partial class Battle
     /// <summary>Seri: her vuruş ritimde basılır.</summary>
     sealed class ComboState : BattleState
     {
-        const int MageHealCap = 18;
         public override Phase Id => Phase.Combo;
         public override float Target(Battle b) => b.Pace * (b.Hits + 1);
 
@@ -86,15 +87,11 @@ public sealed partial class Battle
             bool perfect = error <= ComboPerfect;
             b.Hits++;
             if (perfect) b.PerfectHits++;
-            b.Damage += b.Casting ? (perfect ? 15 : 10) : (perfect ? 45 : 30) / b.Beats;
+            var kit = b.acting.Kit;
+            b.Damage += kit.ChainBeat(b.acting, perfect);
             if (b.Hits < b.Beats) return;
-            if (b.Casting)
-            {
-                b.HealMage = b.Hp == 0 || (long)b.MageHp * b.Hero.MaxHp < (long)b.Hp * b.MageMaxHp;
-                b.Healing = Math.Min(MageHealCap, b.HealMage ? b.MageMaxHp - b.MageHp : b.Hero.MaxHp - b.Hp);
-            }
-            else b.Rage = Math.Min(MaxRage, b.Rage + b.Hero.Weapon.Effect.ChainRage);
-            b.Strike(b.Damage, b.Casting ? "AY ŞİFASI" : b.Hero.Weapon.Chain);
+            kit.OnChainComplete(b, b.acting);
+            b.Strike(b.Damage, kit.ChainLabel(b.acting));
         }
 
         public override void Tick(Battle b, float last)
@@ -114,8 +111,7 @@ public sealed partial class Battle
         {
             if (last < Contact && b.Time >= Contact)
             {
-                if (b.HealMage) b.MageHp += b.Healing;
-                else b.Hp += b.Healing;
+                if (b.HealTarget != null) b.HealTarget.Hp += b.Healing;
                 b.ResolveAttack();
                 b.Rage = Math.Min(MaxRage, b.Rage + (b.Move == Move.Fury ? 0 : RageGain));
                 b.RaiseHit(true);
@@ -148,8 +144,9 @@ public sealed partial class Battle
             if (b.Move == Move.Parry)
             {
                 b.Parries++;
-                int heal = b.Hero.Weapon.Effect.ParryHeal;
-                if (!b.MageTarget && heal > 0) b.Hp = Math.Min(b.Hero.MaxHp, b.Hp + heal);
+                var d = b.defending;
+                int heal = d.Kit.ParryHeal(d);
+                if (heal > 0) d.Hp = Math.Min(d.MaxHp, d.Hp + heal);
             }
             if (b.Move == Move.Dodge) b.Dodges++;
             b.Critical = false;
@@ -157,15 +154,11 @@ public sealed partial class Battle
             b.Damage = b.Move switch
             {
                 Move.Parry => b.Outgoing(b.sequence.Length == 1 ? SingleCounter : ComboCounter, true),
-                Move.Miss => b.MageTarget ? b.MageIncoming(incoming) : b.Hero.Incoming(incoming),
+                Move.Miss => b.defending.Kit.Incoming(b.defending, incoming),
                 _ => 0
             };
             b.Result = b.Move == Move.Parry ? "PARRY" : b.Move == Move.Dodge ? "KAÇINDIN" : "İSABET";
-            if (b.Move == Move.Miss)
-            {
-                if (b.MageTarget) b.MageHp = Math.Max(0, b.MageHp - b.Damage);
-                else b.Hp = Math.Max(0, b.Hp - b.Damage);
-            }
+            if (b.Move == Move.Miss) b.defending.Hp = Math.Max(0, b.defending.Hp - b.Damage);
             if (b.Move == Move.Parry)
             {
                 b.Hurt(b.Foe, b.Damage, CounterPressure);

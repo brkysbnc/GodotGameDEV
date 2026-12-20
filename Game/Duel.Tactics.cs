@@ -79,20 +79,22 @@ public partial class Duel
         {
             if(!b.Alive(slot)) continue;
             bool active=slot==b.Order[0];
-            bool mage=slot==1;
-            Color tint=slot==0?Gold:mage?Violet:new("ff927c");
+            bool ally=b.IsAlly(slot);
+            var who=ally?b.Party[slot].Id:Fighter.Enemy;
+            bool mage=who==Fighter.Nera;
+            Color tint=who==Fighter.Knight?Gold:mage?Violet:new("ff927c");
             DrawRect(new Rect2(x-33,96,66,62),new Color("100f1df5"));
             DrawRect(new Rect2(x-29,100,58,36),new Color(tint,active?.23f:.09f));
             DrawRect(new Rect2(x-33,96,66,62),active?tint:Steel.Darkened(.35f),false,active?3:1);
             var dst=new Rect2(x-19,99,38,37);
-            if(slot==0)
+            if(who==Fighter.Knight)
                 DrawTextureRectRegion(yard.Hero.Texture,dst,new Rect2(14*144+57,64+29,25,24),new Color(2,2,2));
             else if(mage)
                 DrawTextureRectRegion(companion[0],dst,new Rect2(105,111,39,38),new Color(2,2,2));
-            else if(b.Foes[slot-2].Caster)
+            else if(b.Foes[b.FoeIndex(slot)].Caster)
                 DrawTextureRectRegion(keeper[0],dst,new Rect2(56,39,34,33),new Color(2,2,2));
-            else DrawTextureRectRegion(enemy[0],dst,new Rect2(59,23,39,38),slot==3?new Color(2,1,.6f):Colors.White);
-            string label=slot==0?"ŞÖVALYE":mage?"NERA":b.Group?b.Foes[slot-2].Name:"RAKİP";
+            else DrawTextureRectRegion(enemy[0],dst,new Rect2(59,23,39,38),b.FoeIndex(slot)==1?new Color(2,1,.6f):Colors.White);
+            string label=who==Fighter.Knight?"ŞÖVALYE":mage?"NERA":b.Group?b.Foes[b.FoeIndex(slot)].Name:"RAKİP";
             Text(label,x,152,label.Length>6?11:12,tint);
             if(active) Gem(new(x,163),6,tint);
             x+=78;

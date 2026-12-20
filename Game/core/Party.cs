@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+
+/// <summary>
+/// Savaştaki bir parti üyesi: kim olduğu, kalıcı statları, savaş içi canı ve öfkesi.
+/// Hamlelerinin nasıl çalıştığını bilmez, bunu taşıdığı MoveKit stratejisine bırakır.
+/// </summary>
+public sealed class Ally(Fighter id, Progress hero, Member stats, MoveKit kit)
+{
+    public readonly Fighter Id = id;
+    /// <summary>Oyuncunun bütün ilerlemesi (kılıç, asa gibi ortak bilgiler için).</summary>
+    public readonly Progress Hero = hero;
+    /// <summary>Bu üyenin kendi seviyesi ve statları. Şövalye için Hero'nun kendisidir.</summary>
+    public readonly Member Stats = stats;
+    public readonly MoveKit Kit = kit;
+    public int Hp, Rage;
+    public int MaxHp => Kit.MaxHp(this);
+    public int Stat(Stat stat) => Stats.Stats[(int)stat];
+}
+
+/// <summary>
+/// STRATEGY: Bir parti üyesinin hamle seti. Ağır vuruşun zamanlaması ve hasarı, serinin ritmi,
+/// seri bitince ne olduğu, öfke saldırısı, vuruş etkileri ve hasar formülü burada durur.
+/// Battle hangi karakterin oynadığını sormaz, sırası gelen üyenin kitini çağırır.
+/// Yeni bir karakter = yeni bir MoveKit alt sınıfı. Battle ve durum sınıfları değişmez (OCP).
+/// </summary>
+public abstract class MoveKit
+{
+    /// <summary>Stat puanı verilmeden önceki hız. İnisiyatif sırası bununla belirlenir.</summary>
+    public abstract int BaseSpeed { get; }
+    public abstract int MaxHp(Ally self);
+    public abstract int Beats(Ally self);
+    public abstract float Pace(Ally self);
+    /// <summary>Ağır vuruşta tuşun bırakılması gereken an (saniye).</summary>
+    public abstract float HeavyTiming { get; }
+    /// <summary>Ağır vuruşun taban hasarı: kusursuz, iyi veya zayıf bırakış.</summary>
+    public abstract int HeavyDamage(bool perfect, bool good);
+    /// <summary>Kusursuz ağır vuruşa eklenen sabit hasar (ör. Kor Yarası ateşi).</summary>
+    public virtual int PerfectHeavyBonus(Ally self) => 0;
+    /// <summary>Serideki tek bir isabetli basışın hasarı.</summary>
+    public abstract int ChainBeat(Ally self, bool perfect);
+    public abstract string ChainLabel(Ally self);
+    /// <summary>Tamamlanan seri bütün düşmanlara alan hasarı verir mi?</summary>
+    public virtual bool ChainIsArea => false;
+    /// <summary>Seri tamamlanınca çalışır (öfke kazanmak, iyileştirmek gibi).</summary>
+    public virtual void OnChainComplete(Battle b, Ally self) {}
+    public abstract int FuryDamage { get; }
+    public abstract string FuryLabel { get; }
+    /// <summary>Başarılı parry sonrası kazanılan can.</summary>
+    public virtual int ParryHeal(Ally self) => 0;
+    /// <summary>Verilecek hasarı hesaplar (Decorator zinciri kitin içinde kurulur).</summary>
+    public abstract int Outgoing(Ally self, int amount, bool counter, bool critical);
+    /// <summary>Alınacak hasarı Dayanıklılık statıyla azaltır.</summary>
+    public virtual int Incoming(Ally self, int amount) =>
+        new PercentBonus(new BaseDamage(amount), -Member.EndurancePercent * self.Stat(global::Stat.Endurance))
+            .Roll().Resolve(MidpointRounding.ToEven);
+    /// <summary>Vuruş bir düşmana isabet edince ek etkileri uygular (kanama, donma, sersemleme...).</summary>
+    public virtual void OnHit(Battle b, Ally self, Opponent enemy, Move move, bool perfect, bool fullChain) {}
+}
+
+/// <summary>Kara Şövalye. Hamleleri ve pasifi kuşandığı kılıçtan (Gear ve WeaponEffect) gelir.</summary>
+public sealed class KnightKit : MoveKit
+{
+    const int PerfectChain = 45, GoodChain = 30;
+    public override int BaseSpeed => 14;
+    public override int MaxHp(Ally self) => self.Hero.MaxHp;
+    public override int Beats(Ally self) => self.Hero.Weapon.Beats;
+    public override float Pace(Ally self) => self.Hero.Weapon.Pace;
+    public override float HeavyTiming => Battle.HeavyTarget;
+    public override int HeavyDamage(bool perfect, bool good) => perfect ? Battle.HeavyBase : good ? 24 : 10;
+    public override int PerfectHeavyBonus(Ally self) => self.Hero.FireBonus;
+    public override int ChainBeat(Ally self, bool perfect) => (perfect ? PerfectChain : GoodChain) / Beats(self);
+    public override string ChainLabel(Ally self) => self.Hero.Weapon.Chain;
+    public override void OnChainComplete(Battle b, Ally self) =>
+        self.Rage = Math.Min(Battle.MaxRage, self.Rage + self.Hero.Weapon.Effect.ChainRage);
+    public override int FuryDamage => 55;
+    public override string FuryLabel => "KÜL FIRTINASI";
+    public override int ParryHeal(Ally self) => self.Hero.Weapon.Effect.ParryHeal;
+    public override int Outgoing(Ally self, int amount, bool counter, bool critical) =>
+        self.Hero.AttackDamage(amount, counter, critical);
+    public override int Incoming(Ally self, int amount) => self.Hero.Incoming(amount);
+    public override void OnHit(Battle b, Ally self, Opponent enemy, Move move, bool perfect, bool fullChain) =>
+        self.Hero.Weapon.Effect.OnHit(enemy, move, perfect, fullChain);
+}
+
+/// <summary>Nera. Mühürler asaya göre donma veya zehir verir, seri alan hasarı yapıp en zayıf üyeyi iyileştirir.</summary>
+public sealed class NeraKit : MoveKit
+{
+    const int HealCap = 18, PoisonTurns = 3;
+    public override int BaseSpeed => 12;
+    public override int MaxHp(Ally self) => self.Hero.NeraMax;
+    public override int Beats(Ally self) => 2;
+    public override float Pace(Ally self) => .62f;
+    public override float HeavyTiming => 1.18f;
+    public override int HeavyDamage(bool perfect, bool good) => perfect ? 54 : good ? 33 : 10;
+    public override int ChainBeat(Ally self, bool perfect) => perfect ? 15 : 10;
+    public override string ChainLabel(Ally self) => "AY ŞİFASI";
+    public override bool ChainIsArea => true;
+    public override void OnChainComplete(Battle b, Ally self) => b.HealWeakest(HealCap);
+    public override int FuryDamage => 86;
+    public override string FuryLabel => "GECE YARIĞI";
+
+    /// <summary>Büyü hasarı: seviye bonusu + stat yüzdesi + kritik (Decorator zinciri).</summary>
+    public override int Outgoing(Ally self, int amount, bool counter, bool critical)
+    {
+        IDamage spell = new FlatBonus(new BaseDamage(amount), self.Stats.Level * Battle.MageLevelBonus);
+        spell = new PercentBonus(spell, counter ? Member.MasteryPercent * self.Stat(Stat.Mastery)
+            : Member.StrengthPercent * self.Stat(Stat.Strength));
+        if (critical) spell = new CriticalHit(spell);
+        return spell.Roll().Resolve(MidpointRounding.ToEven);
+    }
+
+    public override void OnHit(Battle b, Ally self, Opponent enemy, Move move, bool perfect, bool fullChain)
+    {
+        if (move == Move.Fury) enemy.Stunned = true;
+        if (move != Move.Heavy || !perfect) return;
+        if (self.Hero.VenomStaff) enemy.Poison = PoisonTurns;
+        else
+        {
+            enemy.Frozen = true;
+            b.Delay(enemy);
+        }
+    }
+}
+
+/// <summary>
+/// FACTORY: Oyuncunun ilerlemesine göre savaşa girecek parti üyelerini kitleriyle birlikte üretir.
+/// Battle hangi karakterin hangi kitle geldiğini bilmez. Yeni üye eklemek sadece bu sınıfı değiştirir.
+/// </summary>
+public static class PartyFactory
+{
+    static readonly MoveKit Knight = new KnightKit(), Nera = new NeraKit();
+
+    /// <summary>Parti üyelerini sıra slotu düzeninde (0 şövalye, sonra katılanlar) ve tam canla üretir.</summary>
+    public static Ally[] Create(Progress hero)
+    {
+        var party = new List<Ally> { new(Fighter.Knight, hero, hero, Knight) };
+        if (hero.MageJoined) party.Add(new(Fighter.Nera, hero, hero.Nera, Nera));
+        foreach (var ally in party) ally.Hp = ally.MaxHp;
+        return party.ToArray();
+    }
+}
