@@ -55,7 +55,8 @@ public sealed record Progress : Member
         Nera ??=new Member {Level=Level};
     }
     [JsonIgnore] public int NeraMax => Nera==null?0:72+4*(Nera.Level-1)+8*Nera.Stats[1];
-    [JsonIgnore] public string Staff => VenomStaff?"Baldıran Asası":"Kırağı Asası";
+    [JsonIgnore] public StaffGear StaffGear => StaffGear.Of(VenomStaff);
+    [JsonIgnore] public string Staff => StaffGear.Name;
     [JsonRequired] public int[] Loot {get;set;} = new int[4];
 
     public bool MageJoined {get;set;}

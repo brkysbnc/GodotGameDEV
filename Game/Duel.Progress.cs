@@ -14,12 +14,12 @@ public partial class Duel
     const int RowTop=204, RowHeight=48;
     static readonly Rect2 Confirm=new(564,542,280,54), Back=new(862,542,264,54);
     Member draft;
-    bool magePage, draftVenom;
+    bool magePage;
     Member Current => magePage?b.Hero.Nera:b.Hero;
     int selected;
     string savePath, saveError="";
     float noticeUntil;
-    bool Dirty => draft!=null && (draft.Points!=Current.Points || draftVenom!=b.Hero.VenomStaff);
+    bool Dirty => draft!=null && draft.Points!=Current.Points;
     bool Ended => b.Phase==Phase.End;
 
     /// <summary>Kayıt dosyasını yükler. Kayıt bozuksa yeni oyun başlatır ve uyarı gösterir.</summary>
@@ -59,7 +59,6 @@ public partial class Duel
     void ShowStats(bool mage=false)
     {
         magePage=mage && b.Hero.MageJoined;
-        draftVenom=b.Hero.VenomStaff;
         draft=Current with {Stats=(int[])Current.Stats.Clone()};
         selected=0;
     }
@@ -77,7 +76,6 @@ public partial class Duel
         if(!Dirty) return;
         int gain=(draft.Stats[1]-Current.Stats[1])*8;
         Current.Stats=(int[])draft.Stats.Clone();
-        b.Hero.VenomStaff=draftVenom;
         if(!Ended && magePage && b.MageHp>0) b.MageHp+=gain;
         if(!Ended && !magePage && b.Hp>0) b.Hp+=gain;
         SaveProgress();
@@ -115,7 +113,6 @@ public partial class Duel
         switch(k.Keycode)
         {
             case Key.Tab when b.Hero.MageJoined && !Dirty: ShowStats(!magePage); break;
-            case Key.X when magePage && (page!=Page.Fight || Ended): draftVenom=!draftVenom; break;
             case Key.Up: selected=(selected+5)%6; break;
             case Key.Down: selected=(selected+1)%6; break;
             case Key.Left: Adjust(-1); break;
@@ -220,9 +217,9 @@ public partial class Duel
         Text(magePage?"NERA":!Ended?"KARA ŞÖVALYE":won?"ZAFER":"YENİLGİ",315,150,34,won?Gold:Paper);
         if(magePage)
         {
-            Text(draftVenom?"Baldıran Asası":"Kırağı Asası",315,188,23,Violet);
-            Text(draftVenom?"Kusursuz mühür   /   3 tur zehir":"Kusursuz mühür   /   Donma",315,220,17,Ice);
-            Text(page!=Page.Fight || Ended?"X   Asa değiştir":"Asa kasabada değişir",315,249,16,Gold);
+            // Nera'nın silah bilgisi, şövalyeninki gibi gösterilir. Asa Ekipman sayfasında değişir.
+            Text(b.Hero.StaffGear.Name,315,192,22,Ice);
+            Text(b.Hero.StaffGear.Passive,315,224,16,Steel);
         }
         else if(won)
         {

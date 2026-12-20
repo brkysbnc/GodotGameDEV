@@ -181,14 +181,18 @@ public partial class Duel
                 KeyTap(Key.Right);
                 KeyTap(Key.Right);
                 KeyTap(Key.Right);
-                KeyTap(Key.X);
                 break;
             case 31:
                 Snap("nera-stats");
                 KeyTap(Key.Enter);
+                KeyTap(Key.C);
+                KeyTap(Key.I);
+                KeyTap(Key.Tab);
+                KeyTap(Key.Down);
+                KeyTap(Key.Enter);
                 if(!b.Hero.VenomStaff || b.Hero.Nera.Stats[5]!=3 || b.Hero.Stats[5]!=0)
                     throw new InvalidOperationException("Mage gear or stats failed");
-                KeyTap(Key.C);
+                KeyTap(Key.Escape);
                 KeyTap(Key.M);
                 KeyTap(Key.G);
                 KeyTap(Key.G);

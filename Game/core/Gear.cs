@@ -15,3 +15,16 @@ public sealed record Gear(string Name, Rarity Rarity, int Price, int Power, stri
     /// <summary>Kılıcın verilerini tablodan döndürür.</summary>
     public static Gear Get(Sword id) => All[(int)id];
 }
+
+/// <summary>Nera'nın asaları. Asa, Nera'nın ağır mührünün adını ve kusursuz mühürdeki etkisini belirler.</summary>
+public sealed record StaffGear(string Name, string Heavy, string Passive, bool Venom)
+{
+    public static readonly StaffGear[] All =
+    {
+        new("Kırağı Asası", "Buz Mührü", "Kusursuz mühür   /   Donma", false),
+        new("Baldıran Asası", "Zehir Mührü", "Kusursuz mühür   /   3 tur zehir", true)
+    };
+
+    /// <summary>Kayıttaki VenomStaff değerine karşılık gelen asayı döndürür.</summary>
+    public static StaffGear Of(bool venom) => All[venom ? 1 : 0];
+}
