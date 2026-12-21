@@ -142,7 +142,7 @@ public partial class Duel
                 if(b.Phase==Phase.Choose && b.Hp==0)
                 {
                     if(!b.Casting || yard.Mage.Position.Z<=yard.Hero.Position.Z)
-                        throw new InvalidOperationException("Nera should lead after knight falls");
+                        throw new InvalidOperationException("Isolde should lead after knight falls");
                     break;
                 }
                 if(b.Phase==Phase.Choose) KeyTap(Key.Space);
@@ -158,10 +158,10 @@ public partial class Duel
                 if(b.Phase==Phase.Charge && b.Time>=b.Target) CombatInput(false,true);
                 if(!Ended || b.Time<.8f) return;
                 if(!b.Won || b.Hp!=0 || b.GoldEarned==0 || draft==null)
-                    throw new InvalidOperationException("Missing Nera victory");
+                    throw new InvalidOperationException("Missing Isolde victory");
                 Snap("nera-win");
                 KeyTap(Key.R);
-                GD.Print("Tower, recruitment, automatic turns, knight hit, Nera parry and solo victory passed");
+                GD.Print("Tower, recruitment, automatic turns, knight hit, Isolde parry and solo victory passed");
                 break;
             case 27:
                 NewDuel(new Progress { Equipped=Sword.Ember },Encounter.Vault);
@@ -202,7 +202,7 @@ public partial class Duel
                 KeyTap(Key.Tab);
                 KeyTap(Key.Down);
                 KeyTap(Key.Enter);
-                if(!b.Hero.VenomStaff || b.Hero.Nera.Stats[5]!=3 || b.Hero.Stats[5]!=0)
+                if(!b.Hero.VenomStaff || b.Hero.Mage.Stats[5]!=3 || b.Hero.Stats[5]!=0)
                     throw new InvalidOperationException("Mage gear or stats failed");
                 KeyTap(Key.Escape);
                 KeyTap(Key.M);
@@ -341,7 +341,7 @@ public partial class Duel
                 break;
             case 48:
                 Snap("hunter-stats");
-                GD.Print("Snare rescue, Alara joins, three-member battle and stats passed");
+                GD.Print("Snare rescue, Sylvaine joins, three-member battle and stats passed");
                 KeyTap(Key.R);
                 break;
             default:

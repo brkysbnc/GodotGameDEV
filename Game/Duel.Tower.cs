@@ -1,12 +1,12 @@
 using Godot;
 using System;
 
-/// <summary>Duel'in Büyücü Kulesi ve Nera kısmı.</summary>
+/// <summary>Duel'in Büyücü Kulesi ve Isolde kısmı.</summary>
 public partial class Duel
 {
     readonly Texture2D[] keeper=new Texture2D[4], companion=new Texture2D[6];
     Texture2D bolt,burst;
-    /// <summary>Nera'nın ve Mühürdar'ın animasyon görsellerini yükler.</summary>
+    /// <summary>Isolde'nin ve Mühürdar'ın animasyon görsellerini yükler.</summary>
     void LoadMagic()
     {
         string[] frames={"Idle","Attack","Get hit","Death"};
@@ -50,7 +50,7 @@ public partial class Duel
         yard.Foe.RegionRect=new(frame*140,0,140,140);
     }
 
-    /// <summary>Nera'nın konumunu ve animasyonunu ayarlar. Kulede esirken farklı görünür.</summary>
+    /// <summary>Isolde'nin konumunu ve animasyonunu ayarlar. Kulede esirken farklı görünür.</summary>
     void MagePose(float lead)
     {
         bool captive=b.Tower && !b.Hero.MageJoined;
@@ -118,10 +118,10 @@ public partial class Duel
             DrawRect(new Rect2(69,y+39,3.38f*rage,5),color);
             if(active && hp>0) Gem(new(46,y+20),12,color);
         }
-        Row(35,Fighter.Knight,"ŞÖVALYE",b.Hp,b.Hero.MaxHp,b.KnightRage,Gold);
-        Row(111,Fighter.Nera,"NERA",b.MageHp,b.MageMaxHp,b.MageRage,Violet);
+        Row(35,Fighter.Knight,"ALDRIC",b.Hp,b.Hero.MaxHp,b.KnightRage,Gold);
+        Row(111,Fighter.Mage,"ISOLDE",b.MageHp,b.MageMaxHp,b.MageRage,Violet);
         if(b.Member(Fighter.Hunter) is Ally hunter)
-            Row(187,Fighter.Hunter,"ALARA",hunter.Hp,hunter.MaxHp,hunter.Rage,Leaf);
+            Row(187,Fighter.Hunter,"SYLVAINE",hunter.Hp,hunter.MaxHp,hunter.Rage,Leaf);
         if(!b.Group) Text($"SV. {b.Hero.Level}   {b.Hero.Xp}/{b.Hero.NextXp} XP",1058,b.Boss?188:165,16,Paper);
     }
 

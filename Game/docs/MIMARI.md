@@ -37,7 +37,7 @@ Savaş bir sonlu durum makinesidir: Seçim → Şarj / Seri → Vuruş → Düş
 
 ## 4. Sıra tabanlı savaş ve inisiyatif
 
-Her turda hayattaki bütün karakterler (şövalye, Nera, Alara, düşmanlar) hız statına göre sıralanır (`Battle.BuildOrder`). Sırası gelen oynar, ölen sıradan çıkar, sıra bitince yeni tur başlar. Sıradaki birimler numaralı "slot"larla tutulur: önce `Battle.Party` dizisindeki üyeler (0 şövalye, sonra katılanlar), ardından düşmanlar. `IsAlly(slot)` ve `FoeIndex(slot)` bu dönüşümü tek yerde yapar. Düşman, hayattaki üyeler arasında turlara göre sırayla hedef seçer.
+Her turda hayattaki bütün karakterler (Aldric, Isolde, Sylvaine, düşmanlar) hız statına göre sıralanır (`Battle.BuildOrder`). Sırası gelen oynar, ölen sıradan çıkar, sıra bitince yeni tur başlar. Sıradaki birimler numaralı "slot"larla tutulur: önce `Battle.Party` dizisindeki üyeler (0 şövalye, sonra katılanlar), ardından düşmanlar. `IsAlly(slot)` ve `FoeIndex(slot)` bu dönüşümü tek yerde yapar. Düşman, hayattaki üyeler arasında turlara göre sırayla hedef seçer.
 
 ## 5. Veri güdümlü tasarım (Data-Driven)
 
@@ -55,11 +55,11 @@ Denge ayarı yapmak için çoğu zaman sadece bu tabloları değiştirmek yeterl
 
 ## 6. Kayıt sistemi (Persistence)
 
-`Progress` (şövalye), `Member` (Nera ve Alara) kayıtları ve yenilen bölgeler (`Cleared`) `SaveGame` ile JSON olarak `user://progress.json` dosyasına yazılır. Yazma önce geçici dosyaya yapılır, sonra asıl dosyanın yerine taşınır. Böylece oyun yazarken kapanırsa kayıt bozulmaz. Yüklerken bütün değerler doğrulanır, eski sürüm kayıtları yeni biçime taşınır (ör. 5 stattan 6 stata geçiş).
+`Progress` (Aldric), `Member` (Isolde ve Sylvaine) kayıtları ve yenilen bölgeler (`Cleared`) `SaveGame` ile JSON olarak `user://progress.json` dosyasına yazılır. Yazma önce geçici dosyaya yapılır, sonra asıl dosyanın yerine taşınır. Böylece oyun yazarken kapanırsa kayıt bozulmaz. Yüklerken bütün değerler doğrulanır, eski sürüm kayıtları yeni biçime taşınır (ör. 5 stattan 6 stata geçiş).
 
 ## 7. Ekip çalışması için modüler dosyalar
 
-`Duel` büyük bir sunum sınıfı olduğu için C# `partial class` ile konularına göre dosyalara bölündü: `Duel.Town.cs` (kasaba, demirci, harita ve sayfa geçişleri), `Duel.Tower.cs` (Nera, Mühürdar ve büyü efektleri), `Duel.Progress.cs` (karakter ekranı ve kayıt), `Duel.Tactics.cs` (düşman yerleşimi, hedef ve sıra göstergesi), `Duel.Timing.cs` (zamanlama göstergeleri), `Duel.Hunter.cs` (Alara ve üç kişilik parti), `Duel.Forest.cs` (Sisli Orman haritası, yaratık görselleri ve hikâye ekranları). `Battle` da aynı şekilde `Battle.cs`, `Battle.States.cs` ve `Battle.Tactics.cs` olarak bölündü. İki kişi aynı anda farklı dosyalarda çalışabildiği için Git çakışmaları azalır.
+`Duel` büyük bir sunum sınıfı olduğu için C# `partial class` ile konularına göre dosyalara bölündü: `Duel.Town.cs` (kasaba, demirci, harita ve sayfa geçişleri), `Duel.Tower.cs` (Isolde, Mühürdar ve büyü efektleri), `Duel.Progress.cs` (karakter ekranı ve kayıt), `Duel.Tactics.cs` (düşman yerleşimi, hedef ve sıra göstergesi), `Duel.Timing.cs` (zamanlama göstergeleri), `Duel.Hunter.cs` (Sylvaine ve üç kişilik parti), `Duel.Forest.cs` (Sisli Orman haritası, yaratık görselleri ve hikâye ekranları). `Battle` da aynı şekilde `Battle.cs`, `Battle.States.cs` ve `Battle.Tactics.cs` olarak bölündü. İki kişi aynı anda farklı dosyalarda çalışabildiği için Git çakışmaları azalır.
 
 ## 8. Kullanılan prensipler
 

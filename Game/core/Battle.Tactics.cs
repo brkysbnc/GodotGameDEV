@@ -82,7 +82,7 @@ public sealed partial class Battle
             if(Alive(slot) && (fastest<0 || Speed(slot)>Speed(fastest))) fastest=slot;
         return fastest<0?Fighter.Knight:Party[fastest].Id;
     }
-    public bool MageLeadsNext() => LeadsNext()==Fighter.Nera;
+    public bool MageLeadsNext() => LeadsNext()==Fighter.Mage;
 
     /// <summary>Yeni tur için hayattaki bütün birimleri hıza göre sıralar.</summary>
     void BuildOrder()

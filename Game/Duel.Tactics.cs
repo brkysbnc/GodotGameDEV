@@ -83,7 +83,7 @@ public partial class Duel
             bool active=slot==b.Order[0];
             bool ally=b.IsAlly(slot);
             var who=ally?b.Party[slot].Id:Fighter.Enemy;
-            bool mage=who==Fighter.Nera;
+            bool mage=who==Fighter.Mage;
             Color tint=ally?ColorOf(who):new("ff927c");
             DrawRect(new Rect2(x-33,96,66,62),new Color("100f1df5"));
             DrawRect(new Rect2(x-29,100,58,36),new Color(tint,active?.23f:.09f));

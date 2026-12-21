@@ -25,7 +25,7 @@ public static class BattleChecks
     /// <summary>Grup savaşı, sıra, hedef ve durum etkisi testleri.</summary>
     static void Tactics()
     {
-        var team=new Progress { MageJoined=true, Nera=new Member { Level=3, Stats=[0,0,0,0,0,3] } };
+        var team=new Progress { MageJoined=true, Mage=new Member { Level=3, Stats=[0,0,0,0,0,3] } };
         var raid=new Battle(team,Encounter.Raid);
         Check(raid.Order.SequenceEqual(new[]{1,0,3,4,2}),"Initiative includes fast enemies");
         raid.Aim(1);
@@ -70,7 +70,7 @@ public static class BattleChecks
         Check(burn.Won && burn.Hero.Gold==burn.GoldEarned,"Burn victory rewarded");
     }
 
-    /// <summary>Üç kişilik parti: Alara'nın sırası, alan serisi, iz etkisi ve kaydı.</summary>
+    /// <summary>Üç kişilik parti: Sylvaine'in sırası, alan serisi, iz etkisi ve kaydı.</summary>
     static void Hunter()
     {
         var team=new Progress { MageJoined=true };
@@ -115,7 +115,7 @@ public static class BattleChecks
         b.Tick(.8f);
     }
 
-    /// <summary>Sisli Orman: bölge kilitleri, Observer ile ilerleme, Alara'nın katılması ve şifacı mantar.</summary>
+    /// <summary>Sisli Orman: bölge kilitleri, Observer ile ilerleme, Sylvaine'in katılması ve şifacı mantar.</summary>
     static void Mistwood()
     {
         var hero=new Progress();
@@ -123,7 +123,7 @@ public static class BattleChecks
         var trail=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Trail);
         var grove=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Grove);
         var snare=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Snare);
-        Check(!campaign.Unlocked(Chapter.Mistwood) && !campaign.IsOpen(trail),"Forest needs Nera");
+        Check(!campaign.Unlocked(Chapter.Mistwood) && !campaign.IsOpen(trail),"Forest needs Isolde");
         hero.Recruit();
         Check(campaign.IsOpen(trail) && !campaign.IsOpen(grove),"Trail first");
         Check(Campaign.Of(Chapter.Mistwood).Length==3 && hero.Cleared.Length==0,"Three forest regions");
@@ -145,10 +145,10 @@ public static class BattleChecks
         Sweep(grovefight);
         Check(campaign.IsOpen(snare) && !hero.HunterJoined,"Snare opens");
         var rescue=new Battle(hero,Encounter.Snare);
-        Check(rescue.Party.Length==2 && rescue.Foes.Length==3,"Alara is captive during the rescue");
+        Check(rescue.Party.Length==2 && rescue.Foes.Length==3,"Sylvaine is captive during the rescue");
         campaign.Track(rescue);
         Sweep(rescue);
-        Check(hero.HunterJoined && campaign.Joined==Fighter.Hunter && new Battle(hero).Party.Length==3,"Alara joins after the rescue");
+        Check(hero.HunterJoined && campaign.Joined==Fighter.Hunter && new Battle(hero).Party.Length==3,"Sylvaine joins after the rescue");
         var again=new Battle(hero,Encounter.Snare);
         campaign.Track(again);
         Sweep(again);
@@ -321,7 +321,7 @@ public static class BattleChecks
         var party=new Battle(rescue) { Hp=60 };
         Check(party.HasMage && !party.Casting && !rescueWin.HasMage,"Party joins next battle");
         Attack(party);
-        Check(party.Casting && party.Phase==Phase.Choose && party.Beats==2 && party.Round==1,"Knight then Nera");
+        Check(party.Casting && party.Phase==Phase.Choose && party.Beats==2 && party.Round==1,"Knight then Isolde");
         Check(party.KnightRage==16 && party.Rage==0,"Separate rage");
         Attack(party,true);
         Check(party.Hp==78 && party.MageRage==16 && party.Phase==Phase.Enemy && !party.MageTarget,"Heal then enemy");
@@ -330,7 +330,7 @@ public static class BattleChecks
         Check(party.Turn==Fighter.Knight && party.Round==2 && party.Hp==57 && party.MageHp==party.MageMaxHp,"Knight targeted");
         Attack(party);
         Attack(party);
-        Check(party.MageTarget && party.Phase==Phase.Enemy,"Enemy targets Nera");
+        Check(party.MageTarget && party.Phase==Phase.Enemy,"Enemy targets Isolde");
         party.Tick(party.Impact+.1f);
         party.Tick(1.1f);
         Check(party.MageHp==party.MageMaxHp-26 && party.Hp==57 && party.Round==3,"Independent health");
@@ -356,10 +356,10 @@ public static class BattleChecks
         Attack(lastKnight);
         lastKnight.Tick(lastKnight.Impact+.1f);
         lastKnight.Tick(1.1f);
-        Check(lastKnight.MageHp==0 && lastKnight.Turn==Fighter.Knight,"Nera down");
+        Check(lastKnight.MageHp==0 && lastKnight.Turn==Fighter.Knight,"Isolde down");
         lastKnight.Hp=1;
         Attack(lastKnight);
-        Check(lastKnight.Phase==Phase.Enemy && !lastKnight.MageTarget,"Skip fallen Nera");
+        Check(lastKnight.Phase==Phase.Enemy && !lastKnight.MageTarget,"Skip fallen Isolde");
         gold=rescue.Gold;
         lastKnight.Tick(lastKnight.Impact+.1f);
         lastKnight.Tick(1.1f);
@@ -374,12 +374,17 @@ public static class BattleChecks
             Check(old.Stats.Length==6 && old.Stats[5]==0,"Migrate speed");
             File.WriteAllText(path,"""{"Level":4,"Xp":5,"Gold":1,"Stats":[0,0,0,9,0],"Loot":[1,1,0,0],"MageJoined":true}""");
             var legacy=SaveGame.Load(path);
-            Check(legacy.Nera.Level==4 && legacy.Nera.Points==9 && legacy.Points==0,"Migrate party");
-            legacy.Nera.Spend(Stat.Speed);
+            Check(legacy.Mage.Level==4 && legacy.Mage.Points==9 && legacy.Points==0,"Migrate party");
+            legacy.Mage.Spend(Stat.Speed);
             legacy.VenomStaff=true;
             SaveGame.Store(path,legacy);
             var partySave=SaveGame.Load(path);
-            Check(partySave.Nera.Stats[5]==1 && partySave.Stats[5]==0 && partySave.VenomStaff,"Staff and speed saved independently");
+            Check(File.ReadAllText(path).Contains("\"Nera\":"),"Mage keeps its old save key");
+            File.WriteAllText(path,"""{"Level":2,"Xp":0,"Gold":0,"Stats":[0,0,0,0,0,0],"Loot":[0,0,0,0],"MageJoined":true,"Nera":{"Level":2,"Xp":7,"Stats":[0,0,0,0,0,1]}}""");
+            var named=SaveGame.Load(path);
+            Check(named.Mage.Xp==7 && named.Mage.Stats[5]==1,"Old saves keep Isolde's progress");
+            SaveGame.Store(path,partySave);
+            Check(partySave.Mage.Stats[5]==1 && partySave.Stats[5]==0 && partySave.VenomStaff,"Staff and speed saved independently");
             SaveGame.Store(path,rescue);
             Check(new Battle(SaveGame.Load(path)).HasMage,"Saved party");
             SaveGame.Store(path,shopper);

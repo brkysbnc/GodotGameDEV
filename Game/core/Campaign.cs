@@ -26,7 +26,7 @@ public sealed class Campaign
     {
         new(Chapter.AshPass, Encounter.Cemetery, "Kül Mezarlığı", "battle", 467, 287, 85, -1, null, "Ana yol"),
         new(Chapter.AshPass, Encounter.Vault, "Kor Mahzeni", "cave solid", 753, 339, 133, 0, null, "İsteğe bağlı"),
-        new(Chapter.AshPass, Encounter.Tower, "Büyücü Kulesi", "watchtower solid", 1020, 262, 154, 0, null, "Nera"),
+        new(Chapter.AshPass, Encounter.Tower, "Büyücü Kulesi", "watchtower solid", 1020, 262, 154, 0, null, "Isolde"),
         new(Chapter.Mistwood, Encounter.Trail, "Goblin Patikası", "battle", 452, 318, 85, -1, null,
             "İki goblin   /   90 altın"),
         new(Chapter.Mistwood, Encounter.Grove, "Mantar Korusu", "tree4 solid", 745, 262, 120, 3, Encounter.Trail,
@@ -38,8 +38,8 @@ public sealed class Campaign
     /// <summary>Bölümün ilk kez açıldığında gösterilen giriş satırları.</summary>
     public static readonly Line[] MistwoodIntro =
     {
-        new(Fighter.Nera, "Saraya giden ana yolu Kral'ın adamları tutuyor."),
-        new(Fighter.Nera, "Sisli Orman'ın içinden eski bir avcı patikası geçer."),
+        new(Fighter.Mage, "Saraya giden ana yolu Kral'ın adamları tutuyor."),
+        new(Fighter.Mage, "Sisli Orman'ın içinden eski bir avcı patikası geçer."),
         new(Fighter.Knight, "Goblinler de o patikayı biliyor gibi."),
     };
 
@@ -47,7 +47,7 @@ public sealed class Campaign
     public static readonly Line[] SnareGate =
     {
         new(Fighter.Hunter, "Ağdan kurtulursam size borçlu kalırım."),
-        new(Fighter.Hunter, "Adım Alara. Kral'ın avcısıydım, defteri gördüm."),
+        new(Fighter.Hunter, "Adım Sylvaine. Kral'ın avcısıydım, defteri gördüm."),
         new(Fighter.Hunter, "Saray ormanın öbür ucunda. Yolu ben gösteririm."),
     };
 
@@ -60,7 +60,7 @@ public sealed class Campaign
     /// <summary>Bir bölümün bölgelerini tablo sırasıyla döndürür.</summary>
     public static Region[] Of(Chapter chapter) => Array.FindAll(Regions, r => r.Chapter == chapter);
 
-    /// <summary>Bölüm haritası açık mı? Sisli Orman'ın yolunu Nera bilir.</summary>
+    /// <summary>Bölüm haritası açık mı? Sisli Orman'ın yolunu Isolde bilir.</summary>
     public bool Unlocked(Chapter chapter) => chapter == Chapter.AshPass || Hero.MageJoined;
 
     /// <summary>Bölge girilebilir mi? Önceki bölgesi yenilmemişse kilitlidir.</summary>

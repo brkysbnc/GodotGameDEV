@@ -29,7 +29,7 @@ public abstract class DamageDecorator(IDamage inner) : IDamage
     public abstract DamageRoll Roll();
 }
 
-/// <summary>Taban hasara sabit miktar ekler (ör. Nöbetçi karşı vuruşu, Nera'nın seviye bonusu).</summary>
+/// <summary>Taban hasara sabit miktar ekler (ör. Nöbetçi karşı vuruşu, Isolde'nin seviye bonusu).</summary>
 public sealed class FlatBonus(IDamage inner, int amount) : DamageDecorator(inner)
 {
     public override DamageRoll Roll()

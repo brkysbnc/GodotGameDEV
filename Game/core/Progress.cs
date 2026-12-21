@@ -9,7 +9,7 @@ public enum Stat { Strength, Vitality, Endurance, Mastery, Luck, Speed }
 /// <summary>Ganimet ve eşya nadirliği.</summary>
 public enum Rarity { Common, Rare, Epic, Legendary }
 
-/// <summary>Bir parti üyesinin seviyesi, XP'si ve statları. Nera doğrudan bu sınıfı kullanır, şövalye Progress ile genişletir.</summary>
+/// <summary>Bir parti üyesinin seviyesi, XP'si ve statları. Isolde doğrudan bu sınıfı kullanır, şövalye Progress ile genişletir.</summary>
 public record Member
 {
     public const int VictoryXp=120, PointsPerLevel=3;
@@ -42,22 +42,22 @@ public record Member
     }
 }
 
-/// <summary>Oyuncunun kalıcı ilerlemesi: şövalyenin statları, altın, kılıçlar, ganimet ve Nera. SaveGame ile JSON olarak kaydedilir.</summary>
+/// <summary>Oyuncunun kalıcı ilerlemesi: şövalyenin statları, altın, kılıçlar, ganimet ve Isolde. SaveGame ile JSON olarak kaydedilir.</summary>
 public sealed record Progress : Member
 {
     [JsonRequired] public int Gold {get;set;}
-    public Member Nera {get;set;}
+    [JsonPropertyName("Nera")] public Member Mage {get;set;}
     public bool VenomStaff {get;set;}
-    /// <summary>Nera'yı ekibe katar. Nera ilk katıldığında şövalyenin seviyesinden başlar.</summary>
+    /// <summary>Isolde'yi ekibe katar. Isolde ilk katıldığında şövalyenin seviyesinden başlar.</summary>
     public void Recruit()
     {
         MageJoined=true;
-        Nera ??=new Member {Level=Level};
+        Mage ??=new Member {Level=Level};
     }
-    [JsonIgnore] public int NeraMax => Nera==null?0:72+4*(Nera.Level-1)+8*Nera.Stats[1];
+    [JsonIgnore] public int MageMax => Mage==null?0:72+4*(Mage.Level-1)+8*Mage.Stats[1];
     public Member Hunter {get;set;}
     public bool HunterJoined {get;set;}
-    /// <summary>Alara'yı ekibe katar. İlk katıldığında şövalyenin seviyesinden başlar.</summary>
+    /// <summary>Sylvaine'i ekibe katar. İlk katıldığında şövalyenin seviyesinden başlar.</summary>
     public void RecruitHunter()
     {
         HunterJoined=true;
@@ -135,7 +135,7 @@ public sealed record Progress : Member
     public Rarity Award(int gold)
     {
         GainXp();
-        Nera?.GainXp();
+        Mage?.GainXp();
         Hunter?.GainXp();
         Gold+=gold;
         int roll=Random.Shared.Next(100);
@@ -159,7 +159,7 @@ public static class SaveGame
         if(p?.HunterJoined==true) p.RecruitHunter();
         static bool Invalid(Member m) => m.Level is <1 or >100000 || m.Xp<0 || m.Xp>=m.NextXp ||
             m.Stats?.Length!=6 || m.Stats.Where((n,i)=>n<0 || n>Math.Min(Member.Cap((Stat)i),300000)).Any() || m.Points<0;
-        if(p==null || Invalid(p) || p.Gold<0 || p.Nera!=null && (!p.MageJoined || Invalid(p.Nera)) ||
+        if(p==null || Invalid(p) || p.Gold<0 || p.Mage!=null && (!p.MageJoined || Invalid(p.Mage)) ||
            p.Hunter!=null && (!p.HunterJoined || Invalid(p.Hunter)) ||
            p.Owned==null || !p.Owned.Contains(Sword.Oath) || !p.Owned.Contains(p.Equipped) ||
            p.Owned.Any(id=>!Enum.IsDefined(id)) || p.Owned.Distinct().Count()!=p.Owned.Length ||

@@ -3,8 +3,8 @@ using System.Linq;
 
 /// <summary>Savaşın geçtiği yer. EncounterFactory hangi düşmanların geleceğini buna göre seçer.</summary>
 public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid, Trail, Grove, Snare }
-/// <summary>Sırası gelen taraf: şövalye, Nera, Alara (avcı) veya düşman.</summary>
-public enum Fighter { Knight, Nera, Hunter, Enemy }
+/// <summary>Sırası gelen taraf: şövalye, Isolde, Sylvaine (avcı) veya düşman.</summary>
+public enum Fighter { Knight, Mage, Hunter, Enemy }
 /// <summary>Savaş aşamaları. Her birinin davranışı Battle.States.cs içindeki bir State sınıfındadır (State deseni). Sunum katmanı sadece bu enum değerini okur.</summary>
 public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, Stagger, End }
 /// <summary>Oyuncunun hamlesi (Heavy, Chain, Fury) veya savunma sonucu (Dodge, Parry, Miss).</summary>
@@ -39,7 +39,7 @@ public sealed partial class Battle
     /// <summary>Verilen karakter partideyse onu, değilse null döndürür.</summary>
     public Ally Member(Fighter id) => Array.Find(Party,a=>a.Id==id);
     public Ally Knight => Party[0];
-    public Ally Nera => Member(Fighter.Nera);
+    public Ally Mage => Member(Fighter.Mage);
     // acting: sırası gelen (veya en son oynayan) üye. defending: düşmanın o an saldırdığı üye.
     Ally acting, defending;
     public Fighter Defender => defending.Id;
@@ -51,16 +51,16 @@ public sealed partial class Battle
         var standing=Array.FindAll(Party,a=>a.Hp>0);
         return standing[(Round+enemy+1)%standing.Length];
     }
-    public bool Casting => Turn==Fighter.Nera;
-    public bool MageTarget => Turn==Fighter.Enemy && Defender==Fighter.Nera;
-    public bool HasMage => Nera!=null;
+    public bool Casting => Turn==Fighter.Mage;
+    public bool MageTarget => Turn==Fighter.Enemy && Defender==Fighter.Mage;
+    public bool HasMage => Mage!=null;
     public bool Won => Phase==Phase.End && Cleared;
-    // Şövalye ve Nera için kısayollar. Sunum katmanı ve testler bunları okur.
+    // Şövalye ve Isolde için kısayollar. Sunum katmanı ve testler bunları okur.
     public int Hp { get=>Knight.Hp; set=>Knight.Hp=value; }
-    public int MageHp { get=>Nera?.Hp??0; set { if(Nera!=null) Nera.Hp=value; } }
-    public int MageMaxHp => Nera?.MaxHp??0;
+    public int MageHp { get=>Mage?.Hp??0; set { if(Mage!=null) Mage.Hp=value; } }
+    public int MageMaxHp => Mage?.MaxHp??0;
     public int KnightRage => Knight.Rage;
-    public int MageRage => Nera?.Rage??0;
+    public int MageRage => Mage?.Rage??0;
     public int Rage
     {
         get => Current.Rage;
@@ -69,7 +69,7 @@ public sealed partial class Battle
     public int Healing {get; private set;}
     /// <summary>Seri sonunda iyileştirilecek üye (yoksa null).</summary>
     public Ally HealTarget {get; private set;}
-    public bool HealMage => HealTarget!=null && HealTarget.Id==Fighter.Nera;
+    public bool HealMage => HealTarget!=null && HealTarget.Id==Fighter.Mage;
     public int Beats => acting.Kit.Beats(acting);
     public float Pace => acting.Kit.Pace(acting);
     public const float Flight=.46f;
@@ -85,7 +85,7 @@ public sealed partial class Battle
     public string Rank { get; private set; }
     int attacks, incomingHits;
 
-    /// <summary>Yeni bir savaş kurar: kahramanın canını doldurur, Nera katıldıysa ekler, düşmanları üretip ilk turu başlatır.</summary>
+    /// <summary>Yeni bir savaş kurar: kahramanın canını doldurur, Isolde katıldıysa ekler, düşmanları üretip ilk turu başlatır.</summary>
     public Battle(Progress hero=null,Encounter location=Encounter.Cemetery)
     {
         Hero=hero ?? new Progress();
@@ -133,7 +133,7 @@ public sealed partial class Battle
 
     /// <summary>
     /// Öne çıkan üyenin vereceği hasarı hesaplar. Kritik ihtimali üyenin Şans statından gelir.
-    /// Strategy deseni: formülü üyenin kiti kurar (şövalye kılıçla, Nera büyüyle), Battle karakteri bilmez.
+    /// Strategy deseni: formülü üyenin kiti kurar (şövalye kılıçla, Isolde büyüyle), Battle karakteri bilmez.
     /// </summary>
     int Outgoing(int amount,bool counter)
     {

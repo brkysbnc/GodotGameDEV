@@ -1,7 +1,7 @@
 using Godot;
 using System;
 
-/// <summary>Duel'in Alara (avcı) ve üç kişilik parti kısmı. Sadece çizim yapar, kurallar HunterKit'te.</summary>
+/// <summary>Duel'in Sylvaine (avcı) ve üç kişilik parti kısmı. Sadece çizim yapar, kurallar HunterKit'te.</summary>
 public partial class Duel
 {
     // Huntress (LuizMelo, CC0): 150x150 kareler.
@@ -12,28 +12,28 @@ public partial class Duel
     readonly Texture2D[] huntress = new Texture2D[HunterSheets.Length];
     float hunterLead;
 
-    /// <summary>Alara'nın animasyon görsellerini yükler.</summary>
+    /// <summary>Sylvaine'in animasyon görsellerini yükler.</summary>
     void LoadHunter()
     {
         for(int i=0;i<HunterSheets.Length;i++)
             huntress[i]=GD.Load<Texture2D>("res://art/hunter/"+HunterSheets[i]+".png");
     }
 
-    /// <summary>Savaşta öne çıkan üye şövalye değilse true (Nera veya Alara oynuyor ya da savunuyor).</summary>
+    /// <summary>Savaşta öne çıkan üye şövalye değilse true (Isolde veya Sylvaine oynuyor ya da savunuyor).</summary>
     bool SupportFront => b.Current.Id!=Fighter.Knight;
 
     /// <summary>Karakterin kalıcı statları (karakter ekranı için).</summary>
-    Member MemberOf(Fighter who) => who switch { Fighter.Nera=>b.Hero.Nera, Fighter.Hunter=>b.Hero.Hunter, _=>b.Hero };
-    static string NameOf(Fighter who) => who switch { Fighter.Nera=>"NERA", Fighter.Hunter=>"ALARA", _=>"ŞÖVALYE" };
-    static Color ColorOf(Fighter who) => who switch { Fighter.Nera=>Violet, Fighter.Hunter=>Leaf, _=>Gold };
+    Member MemberOf(Fighter who) => who switch { Fighter.Mage=>b.Hero.Mage, Fighter.Hunter=>b.Hero.Hunter, _=>b.Hero };
+    static string NameOf(Fighter who) => who switch { Fighter.Mage=>"ISOLDE", Fighter.Hunter=>"SYLVAINE", _=>"ALDRIC" };
+    static Color ColorOf(Fighter who) => who switch { Fighter.Mage=>Violet, Fighter.Hunter=>Leaf, _=>Gold };
     /// <summary>Kayıtta ekibe katılmış üyeler, parti sırasıyla.</summary>
-    Fighter[] Joined => b.Hero.HunterJoined && b.Hero.MageJoined ? [Fighter.Knight,Fighter.Nera,Fighter.Hunter]
-        : b.Hero.MageJoined ? [Fighter.Knight,Fighter.Nera] : b.Hero.HunterJoined ? [Fighter.Knight,Fighter.Hunter] : [Fighter.Knight];
+    Fighter[] Joined => b.Hero.HunterJoined && b.Hero.MageJoined ? [Fighter.Knight,Fighter.Mage,Fighter.Hunter]
+        : b.Hero.MageJoined ? [Fighter.Knight,Fighter.Mage] : b.Hero.HunterJoined ? [Fighter.Knight,Fighter.Hunter] : [Fighter.Knight];
 
     /// <summary>Üyenin arenadaki sprite'ı. Hasar ve şifa yazıları bunun üstünde çıkar.</summary>
-    Sprite3D SpriteOf(Fighter who) => who switch { Fighter.Nera=>yard.Mage, Fighter.Hunter=>yard.Hunter, _=>yard.Hero };
+    Sprite3D SpriteOf(Fighter who) => who switch { Fighter.Mage=>yard.Mage, Fighter.Hunter=>yard.Hunter, _=>yard.Hero };
 
-    /// <summary>Alara'nın konumunu ve animasyonunu seçer. Avcı Kapanı'nda esirken ağda bekler.</summary>
+    /// <summary>Sylvaine'in konumunu ve animasyonunu seçer. Avcı Kapanı'nda esirken ağda bekler.</summary>
     void HunterPose(float lead)
     {
         bool captive=b.Location==Encounter.Snare && !b.Hero.HunterJoined;
@@ -87,14 +87,14 @@ public partial class Duel
         sprite.Modulate=captive?new Color(1.1f,1.5f,1.2f):new Color(1.45f,1.45f,1.4f);
     }
 
-    /// <summary>Hamle çubuğundaki Alara ikonlarını çizer (ağır, seri, öfke için farklı kareler).</summary>
+    /// <summary>Hamle çubuğundaki Sylvaine ikonlarını çizer (ağır, seri, öfke için farklı kareler).</summary>
     void HunterIcon(int slot,Rect2 dst,bool ready)
     {
         var sheet=slot==0?HunterSheet.Heavy:slot==1?HunterSheet.Chain:HunterSheet.Fury;
         DrawTextureRectRegion(huntress[(int)sheet],dst,new Rect2(3*HunterFrame+40,40,74,60),ready?Colors.White:Colors.Gray);
     }
 
-    /// <summary>Tur sırası portresinde Alara'nın yüzü.</summary>
+    /// <summary>Tur sırası portresinde Sylvaine'in yüzü.</summary>
     void HunterPortrait(Rect2 dst) =>
         DrawTextureRectRegion(huntress[0],dst,new Rect2(64,52,26,25),new Color(2,2,2));
 }

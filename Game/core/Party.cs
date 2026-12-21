@@ -59,7 +59,7 @@ public abstract class MoveKit
 
     /// <summary>
     /// Kılıcı olmayan üyelerin ortak hasar formülü: seviye bonusu + stat yüzdesi + kritik.
-    /// Decorator deseni: taban hasar FlatBonus, PercentBonus ve CriticalHit ile sarılır. Nera ve Alara bunu paylaşır (DRY).
+    /// Decorator deseni: taban hasar FlatBonus, PercentBonus ve CriticalHit ile sarılır. Isolde ve Sylvaine bunu paylaşır (DRY).
     /// </summary>
     protected static int LevelledDamage(Ally self, int amount, bool counter, bool critical)
     {
@@ -96,12 +96,12 @@ public sealed class KnightKit : MoveKit
         self.Hero.Weapon.Effect.OnHit(enemy, move, perfect, fullChain);
 }
 
-/// <summary>Nera. Mühürler asaya göre donma veya zehir verir, seri alan hasarı yapıp en zayıf üyeyi iyileştirir.</summary>
-public sealed class NeraKit : MoveKit
+/// <summary>Isolde. Mühürler asaya göre donma veya zehir verir, seri alan hasarı yapıp en zayıf üyeyi iyileştirir.</summary>
+public sealed class MageKit : MoveKit
 {
     const int HealCap = 18, PoisonTurns = 3;
     public override int BaseSpeed => 12;
-    public override int MaxHp(Ally self) => self.Hero.NeraMax;
+    public override int MaxHp(Ally self) => self.Hero.MageMax;
     public override int Beats(Ally self) => 2;
     public override float Pace(Ally self) => .62f;
     public override float HeavyTiming => 1.18f;
@@ -130,7 +130,7 @@ public sealed class NeraKit : MoveKit
 }
 
 /// <summary>
-/// Alara, avcı. En hızlı üye. Okları düşmanı izler: izli düşman sonraki darbelerden %25 fazla hasar alır.
+/// Sylvaine, avcı. En hızlı üye. Okları düşmanı izler: izli düşman sonraki darbelerden %25 fazla hasar alır.
 /// Ok Yağmuru bütün düşmanlara iner, Avcı Kapanı hepsini izler.
 /// </summary>
 public sealed class HunterKit : MoveKit
@@ -163,16 +163,16 @@ public sealed class HunterKit : MoveKit
 /// </summary>
 public static class PartyFactory
 {
-    static readonly MoveKit Knight = new KnightKit(), Nera = new NeraKit(), Hunter = new HunterKit();
+    static readonly MoveKit Knight = new KnightKit(), Mage = new MageKit(), Hunter = new HunterKit();
 
     /// <summary>Karakterin hamle setini döndürür (karakter ekranı hız ve can önizlemesi için).</summary>
-    public static MoveKit KitOf(Fighter id) => id switch { Fighter.Nera => Nera, Fighter.Hunter => Hunter, _ => Knight };
+    public static MoveKit KitOf(Fighter id) => id switch { Fighter.Mage => Mage, Fighter.Hunter => Hunter, _ => Knight };
 
     /// <summary>Parti üyelerini sıra slotu düzeninde (0 şövalye, sonra katılanlar) ve tam canla üretir.</summary>
     public static Ally[] Create(Progress hero)
     {
         var party = new List<Ally> { new(Fighter.Knight, hero, hero, Knight) };
-        if (hero.MageJoined) party.Add(new(Fighter.Nera, hero, hero.Nera, Nera));
+        if (hero.MageJoined) party.Add(new(Fighter.Mage, hero, hero.Mage, Mage));
         if (hero.HunterJoined) party.Add(new(Fighter.Hunter, hero, hero.Hunter, Hunter));
         foreach (var ally in party) ally.Hp = ally.MaxHp;
         return party.ToArray();

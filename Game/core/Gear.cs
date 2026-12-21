@@ -16,7 +16,7 @@ public sealed record Gear(string Name, Rarity Rarity, int Price, int Power, stri
     public static Gear Get(Sword id) => All[(int)id];
 }
 
-/// <summary>Nera'nın asaları. Asa, Nera'nın ağır mührünün adını ve kusursuz mühürdeki etkisini belirler.</summary>
+/// <summary>Isolde'nin asaları. Asa, Isolde'nin ağır mührünün adını ve kusursuz mühürdeki etkisini belirler.</summary>
 public sealed record StaffGear(string Name, string Heavy, string Passive, bool Venom)
 {
     public static readonly StaffGear[] All =

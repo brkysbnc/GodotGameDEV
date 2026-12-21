@@ -189,7 +189,7 @@ public partial class Duel : Node2D
             if(!b.Cleared && (b.Phase==Phase.Strike && b.Time>.9f ||
                 b.Phase==Phase.Recover && !b.Continues && b.Time>.64f ||
                 b.Phase==Phase.Stagger && b.Time>.38f)) front=b.LeadsNext();
-            mageLead=Mathf.MoveToward(mageLead,front==Fighter.Nera?1:0,dt*2.7f);
+            mageLead=Mathf.MoveToward(mageLead,front==Fighter.Mage?1:0,dt*2.7f);
             hunterLead=Mathf.MoveToward(hunterLead,front==Fighter.Hunter?1:0,dt*2.7f);
         }
         Display();
@@ -266,7 +266,7 @@ public partial class Duel : Node2D
         return Math.Clamp(15+(int)(4*(1-remaining/Swing.Downstroke)),15,19);
     }
 
-    /// <summary>Battle'ın o anki durumuna göre şövalyeyi, düşmanı, Nera'yı ve kamerayı konumlandırır, animasyon karelerini seçer.</summary>
+    /// <summary>Battle'ın o anki durumuna göre şövalyeyi, düşmanı, Isolde'yi ve kamerayı konumlandırır, animasyon karelerini seçer.</summary>
     void Display()
     {
         PositionOpponents();
@@ -324,7 +324,7 @@ public partial class Duel : Node2D
         }
         if(b.Hp>0)
         {
-            // Nera öne çıkınca şövalye geri-sola, Alara öne çıkınca geri-öne çekilir.
+            // Isolde öne çıkınca şövalye geri-sola, Sylvaine öne çıkınca geri-öne çekilir.
             x-=1.73f*lead+1.95f*hunt;
             float step=Math.Max(lead,hunt);
             if(step is >0 and <1 && h is >=32 and <=37) h=160+(int)(step*11);
@@ -427,7 +427,7 @@ public partial class Duel : Node2D
             DrawRect(new Rect2(0,720-(i+1)*8,1280,8),new Color(Ink,.96f-i*.034f));
         }
         if(b.HasMage) PartyHud();
-        else Bar(15,"KARA ŞÖVALYE",b.Hp,b.Hero.MaxHp,false);
+        else Bar(15,"ALDRIC",b.Hp,b.Hero.MaxHp,false);
         Bar(845,b.Foe.Name,b.EnemyHp,b.EnemyMax,true);
         Text(RoomTitle,640,57,30,Gold);
         Text("TUR  "+b.Round,640,86,19,Paper);

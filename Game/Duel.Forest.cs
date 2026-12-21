@@ -103,7 +103,7 @@ public partial class Duel
         Panel(151,498,978,119);
         Text(selected.Name,435,546,24,Paper);
         string note=!open?"Önce "+Array.Find(Campaign.Regions,x=>x.Encounter==selected.Requires).Name+" bölgesini geç"
-            :selected.Encounter==Encounter.Snare && !b.Hero.HunterJoined?"Ödül     Alara ekibe katılır"
+            :selected.Encounter==Encounter.Snare && !b.Hero.HunterJoined?"Ödül     Sylvaine ekibe katılır"
             :selected.Detail+(cleared?"   (geçildi)":"");
         Text(note,435,582,18,!open?Steel:selected.Encounter==Encounter.Snare?Leaf:Gold);
         Banner(open?"ENTER    Savaşa gir":"Bölge kilitli",912,566,326,open);
@@ -117,10 +117,10 @@ public partial class Duel
         DrawTextureRect(tex,new Rect2(new Vector2(x,y)-dim/2,dim),false,new Color(1,1,1,alpha));
     }
 
-    /// <summary>Konuşmacının portresini (Nera, Alara veya şövalye) diyalog ekranına çizer.</summary>
+    /// <summary>Konuşmacının portresini (Isolde, Sylvaine veya şövalye) diyalog ekranına çizer.</summary>
     void Portrait(Fighter who,Rect2 dst)
     {
-        if(who==Fighter.Nera)
+        if(who==Fighter.Mage)
             DrawTextureRectRegion(companion[0],dst,new Rect2((int)(clock*8)%8*250+92,56,85,110),new Color(1.7f,1.5f,2));
         else if(who==Fighter.Hunter)
             DrawTextureRectRegion(huntress[0],dst,new Rect2((int)(clock*9)%8*HunterFrame+52,48,50,52),new Color(1.45f,1.45f,1.4f));

@@ -11,7 +11,7 @@ public partial class Duel
     static string SoundHint => AudioServer.IsBusMute(0)?"F10   Sesi aç":"F10   Sesi kapat";
     Village town;
     int cursor, formation;
-    bool gearMage;  // Ekipman sayfasında Nera'nın asaları mı gösteriliyor?
+    bool gearMage;  // Ekipman sayfasında Isolde'nin asaları mı gösteriliyor?
     string message="";
     readonly Dictionary<string,Texture2D> atlas=new();
     Texture2D[] icons;
@@ -183,7 +183,7 @@ public partial class Duel
         if(change!=0) {cursor=(cursor+count+change)%count; message="";}
     }
 
-    /// <summary>Ekipman sayfasında şövalyenin kılıçları ile Nera'nın asaları arasında geçiş yapar.</summary>
+    /// <summary>Ekipman sayfasında şövalyenin kılıçları ile Isolde'nin asaları arasında geçiş yapar.</summary>
     void SwitchGearCharacter()
     {
         gearMage=!gearMage;
@@ -227,7 +227,7 @@ public partial class Duel
             Text("KARA YEMİN    v0.7",640,83,16,Paper);
             Text($"SV. {b.Hero.Level}    {b.Hero.Weapon.Name}",174,53,21,Paper);
             Text($"{b.Hero.Gold} ALTIN",1130,53,21,Gold);
-            Text(b.Hero.HunterJoined?"Ekip   3 / 4   ·   Nera, Alara":b.Hero.MageJoined?(b.Hero.Cleared.Contains(Encounter.Trail)?"Ekip   2 / 4   ·   Nera":"Yeni bölüm   Sisli Orman"):b.Hero.TowerOpen?"Yeni görev   Büyücü Kulesi":"Görev   Kemik Bekçisi",
+            Text(b.Hero.HunterJoined?"Ekip   3 / 4   ·   Isolde, Sylvaine":b.Hero.MageJoined?(b.Hero.Cleared.Contains(Encounter.Trail)?"Ekip   2 / 4   ·   Isolde":"Yeni bölüm   Sisli Orman"):b.Hero.TowerOpen?"Yeni görev   Büyücü Kulesi":"Görev   Kemik Bekçisi",
                 1050,87,17,b.Hero.HunterJoined?Leaf:b.Hero.MageJoined?Violet:Ice);
             foreach(int side in new[]{-1,1})
             {
@@ -242,7 +242,7 @@ public partial class Duel
                 float t=(clock*(.62f+i%4*.2f)+i*.37f)%1;
                 DrawRect(new Rect2(flame+new Vector2(MathF.Sin(i*3+clock)*t*39,-t*77),new(4,4)),new Color(Gold,1-t));
             }
-            int available=b.Hero.Points+(b.Hero.Nera?.Points??0);
+            int available=b.Hero.Points+(b.Hero.Mage?.Points??0);
             string[] labels={"B   Demirci","I   Ekipman","C   Karakter"+(available>0?" +"+available:""),"M   Harita"};
             for(int i=0;i<4;i++) Banner(labels[i],235+i*270,635,244,i==3);
             Text($"A / D   Yürü        E   Etkileşim        {SoundHint}        ESC   Menü",640,692,18,Paper);
@@ -272,7 +272,7 @@ public partial class Duel
         Color rarity=LootColors[(int)gear.Rarity];
         DrawRect(new Rect2(0,0,1280,720),new Color("080617ad"));
         Panel(115,87,1050,533);
-        Text(buy?"DEMİRCİ":hero.MageJoined?"EKİPMAN · ŞÖVALYE":"EKİPMAN",buy||!hero.MageJoined?338:398,147,31,Gold);
+        Text(buy?"DEMİRCİ":hero.MageJoined?"EKİPMAN · ALDRIC":"EKİPMAN",buy||!hero.MageJoined?338:398,147,31,Gold);
         Text($"{hero.Gold} ALTIN",1010,143,21,Gold);
         Text("Kuşanılan   "+hero.Weapon.Name,690,143,19,Paper);
         DrawLine(new(150,166),new(1130,166),Bronze,2);
@@ -315,13 +315,13 @@ public partial class Duel
         ? "Yön tuşları   Seç        ENTER   Onayla        TAB   Karakter değiştir        ESC   Kasaba"
         : "Yön tuşları   Seç          ENTER   Onayla          ESC   Kasaba";
 
-    /// <summary>Ekipman sayfasının Nera görünümü: asaların listesi ve seçili asanın bilgisi.</summary>
+    /// <summary>Ekipman sayfasının Isolde görünümü: asaların listesi ve seçili asanın bilgisi.</summary>
     void DrawStaffGear()
     {
         var staff=StaffGear.All[cursor];
         DrawRect(new Rect2(0,0,1280,720),new Color("080617ad"));
         Panel(115,87,1050,533);
-        Text("EKİPMAN · NERA",398,147,31,Violet);
+        Text("EKİPMAN · ISOLDE",398,147,31,Violet);
         Text("Kuşanılan   "+b.Hero.Staff,900,143,19,Paper);
         DrawLine(new(150,166),new(1130,166),Bronze,2);
         for(int i=0;i<StaffGear.All.Length;i++)
@@ -337,7 +337,7 @@ public partial class Duel
         DrawTextureRectRegion(companion[0],new Rect2(650,180,130,168),
             new Rect2((int)(clock*8)%8*250+92,56,85,110),new Color(1.7f,1.5f,2));
         Text(staff.Name,938,235,27,staff.Venom?new Color("b9ff92"):Ice);
-        Text("Nera'nın asası",938,268,18,Violet);
+        Text("Isolde'nin asası",938,268,18,Violet);
         Text($"{staff.Heavy}    /    Ay Şifası",871,410,20,Paper);
         Text("Tut ve bırak    /    2 vuruş, alan + şifa",871,439,17,Steel);
         Text(staff.Passive,871,482,19,Ice);
@@ -362,7 +362,7 @@ public partial class Duel
         DrawLine(new(166,211),new(1114,211),Bronze,2);
         DrawTextureRectRegion(companion[0],new Rect2(191,238,187,242),
             new Rect2((int)(clock*8)%8*250+92,56,85,110),new Color(1.7f,1.5f,2));
-        Text("NERA",278,520,23,Violet);
+        Text("ISOLDE",278,520,23,Violet);
         Text("Mührün ardında",742,277,26,Violet);
         Text("Kral, köyün adını ölüler defterine yazmamı istedi.",747,335,19,Paper);
         Text("Kalemi kırdım. O günden beri bu kuledeyim.",747,373,19,Paper);
@@ -417,7 +417,7 @@ public partial class Duel
         bool earned=Array.IndexOf(b.Hero.Owned,reward)>=0;
         if(cursor==0 && formation>0) Text(formation==1?"Kalkan ve Akıncı   /   90 altın":"Kalkan, Akıncı ve Kâhin   /   135 altın",435,582,18,Gold);
         else if(cursor==2)
-            Text(b.Hero.MageJoined?"Nera ekibinde   /   Kule yankısı":b.Hero.TowerOpen?"Ödül     Nera ekibe katılır":"Önce Kemik Bekçisi'ni yen",435,582,18,Violet);
+            Text(b.Hero.MageJoined?"Isolde ekibinde   /   Kule yankısı":b.Hero.TowerOpen?"Ödül     Isolde ekibe katılır":"Önce Kemik Bekçisi'ni yen",435,582,18,Violet);
         else Text((cursor==0?"Ana yol":"İsteğe bağlı")+"     "+Gear.Get(reward).Name+(earned?"  (alındı)":""),435,582,18,cursor==0?Ice:Gold);
         bool locked=cursor==1 && VaultCleared || cursor==2 && !b.Hero.TowerOpen;
         Banner(locked?(cursor==2?"Kule kilitli":"Muhafız yenildi"):"ENTER    Savaşa gir",912,566,326,!locked);

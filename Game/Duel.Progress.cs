@@ -15,7 +15,7 @@ public partial class Duel
     static readonly Rect2 Confirm=new(564,542,280,54), Back=new(862,542,264,54);
     Member draft;
     Fighter statPage;
-    bool magePage => statPage==Fighter.Nera;
+    bool magePage => statPage==Fighter.Mage;
     bool hunterPage => statPage==Fighter.Hunter;
     Member Current => MemberOf(statPage);
     int selected;
@@ -218,7 +218,7 @@ public partial class Duel
         Panel(114,86,403,554);
         Panel(535,86,630,554);
         Corners();
-        Text(magePage?"NERA":hunterPage?"ALARA":!Ended?"KARA ŞÖVALYE":won?"ZAFER":"YENİLGİ",315,150,34,won?Gold:Paper);
+        Text(magePage?"ISOLDE":hunterPage?"SYLVAINE":!Ended?"ALDRIC":won?"ZAFER":"YENİLGİ",315,150,34,won?Gold:Paper);
         if(hunterPage)
         {
             Text("Avcı mızrağı",315,192,22,Leaf);
@@ -226,7 +226,7 @@ public partial class Duel
         }
         else if(magePage)
         {
-            // Nera'nın silah bilgisi, şövalyeninki gibi gösterilir. Asa Ekipman sayfasında değişir.
+            // Isolde'nin silah bilgisi, şövalyeninki gibi gösterilir. Asa Ekipman sayfasında değişir.
             Text(b.Hero.StaffGear.Name,315,192,22,Ice);
             Text(b.Hero.StaffGear.Passive,315,224,16,Steel);
         }
@@ -234,8 +234,8 @@ public partial class Duel
         {
             Text($"Derece {b.Rank}   +{Progress.VictoryXp} XP   +{b.GoldEarned} altın",315,188,18,Paper);
             Text($"+1 {LootNames[(int)b.Drop]}  ({Rarities[(int)b.Drop]})",315,214,17,LootColors[(int)b.Drop]);
-            if(b.Recruited) Text("Nera ekibe katıldı",315,239,17,Violet);
-            if(campaign.Joined==Fighter.Hunter) Text("Alara ekibe katıldı",315,239,17,Leaf);
+            if(b.Recruited) Text("Isolde ekibe katıldı",315,239,17,Violet);
+            if(campaign.Joined==Fighter.Hunter) Text("Sylvaine ekibe katıldı",315,239,17,Leaf);
             if(b.Reward is Sword reward) Text("Yeni kılıç   "+Gear.Get(reward).Name,315,239,17,LootColors[(int)Gear.Get(reward).Rarity]);
         }
         else

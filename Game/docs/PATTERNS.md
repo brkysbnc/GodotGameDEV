@@ -6,7 +6,7 @@ Oyunun genel mimarisi için [MIMARI.md](MIMARI.md) dosyasına bak. Bu dosya, kod
 | --- | --- | --- |
 | State | `Battle.BattleState` ve 8 alt durum | `core/Battle.States.cs` |
 | Strategy (silah pasifleri) | `WeaponEffect`, `BleedingEffect`, `SentinelEffect`, `BoneEffect`, `MoonEffect`, `EmberEffect` | `core/WeaponEffect.cs` |
-| Strategy (parti üyelerinin hamleleri) | `MoveKit`, `KnightKit`, `NeraKit`, `HunterKit` | `core/Party.cs` |
+| Strategy (parti üyelerinin hamleleri) | `MoveKit`, `KnightKit`, `MageKit`, `HunterKit` | `core/Party.cs` |
 | Strategy (düşman yapay zekâsı) | `IAttackPlan`, `MeleePlan`, `CasterPlan`, `WardenPlan`, `HealerPlan` | `core/AttackPlan.cs` |
 | Factory | `EncounterFactory`, `PartyFactory` | `core/EncounterFactory.cs`, `core/Party.cs` |
 | Decorator | `IDamage`, `BaseDamage`, `DamageDecorator`, `FlatBonus`, `PercentBonus`, `CriticalHit` | `core/Damage.cs` |
@@ -48,9 +48,9 @@ Nöbetçi ve Kemik Dişi aynı kanama kuralını paylaştığı için bu davran�
 
 ## Strategy · Parti üyelerinin hamle setleri
 
-**Sınıflar:** `MoveKit` (soyut strateji), `KnightKit` (Kara Şövalye), `NeraKit` (Nera), `HunterKit` (Alara). Savaştaki her üye bir `Ally` nesnesidir ve kendi kitini taşır.
+**Sınıflar:** `MoveKit` (soyut strateji), `KnightKit` (Aldric, Kara Şövalye), `MageKit` (Isolde), `HunterKit` (Sylvaine). Savaştaki her üye bir `Ally` nesnesidir ve kendi kitini taşır.
 
-**Problem:** `Battle` partinin tam olarak "şövalye + Nera" olduğunu varsayıyordu. Can ve öfke `Hp`/`MageHp`, `KnightRage`/`MageRage` diye ikişer alandı, sıra slotları 0 ve 1 sabitti. Ağır vuruşun hasarı, serinin ritmi, seri bitince ne olacağı ve öfke saldırısı durum sınıflarında `b.Casting ? (Nera) : (şövalye)` dallarıyla seçiliyordu. Üçüncü bir karakter eklemek bu dalların hepsine üçüncü bir kol eklemek demekti.
+**Problem:** `Battle` partinin tam olarak "Aldric + Isolde" olduğunu varsayıyordu. Can ve öfke `Hp`/`MageHp`, `KnightRage`/`MageRage` diye ikişer alandı, sıra slotları 0 ve 1 sabitti. Ağır vuruşun hasarı, serinin ritmi, seri bitince ne olacağı ve öfke saldırısı durum sınıflarında `b.Casting ? (Isolde) : (şövalye)` dallarıyla seçiliyordu. Üçüncü bir karakter eklemek bu dalların hepsine üçüncü bir kol eklemek demekti.
 
 **Çözüm:** Karaktere göre değişen her kural `MoveKit`'e taşındı: taban hız, azami can, ağır vuruş zamanlaması ve hasarı, seri vuruşu, seri bitince yapılan iş, öfke saldırısı, parry iyileşmesi, hasar formülü ve vuruş etkileri. Durum sınıfları sadece sırası gelen üyenin kitini çağırır:
 
@@ -58,12 +58,12 @@ Nöbetçi ve Kemik Dişi aynı kanama kuralını paylaştığı için bu davran�
 var kit = b.acting.Kit;
 b.Damage += kit.ChainBeat(b.acting, perfect);
 if (b.Hits < b.Beats) return;
-kit.OnChainComplete(b, b.acting);   // şövalye öfke kazanır, Nera en zayıf üyeyi iyileştirir
+kit.OnChainComplete(b, b.acting);   // şövalye öfke kazanır, Isolde en zayıf üyeyi iyileştirir
 ```
 
-Şövalyenin kiti kılıcın `WeaponEffect` stratejisine devreder, yani iki Strategy birlikte çalışır. Nera ile Alara aynı seviyeli hasar formülünü `MoveKit.LevelledDamage` içinde paylaşır (DRY, formül hâlâ Decorator zinciri).
+Şövalyenin kiti kılıcın `WeaponEffect` stratejisine devreder, yani iki Strategy birlikte çalışır. Isolde ile Sylvaine aynı seviyeli hasar formülünü `MoveKit.LevelledDamage` içinde paylaşır (DRY, formül hâlâ Decorator zinciri).
 
-**Kazanç:** Alara bu yapıyla `Battle`'a ve durum sınıflarına dokunmadan, yeni bir `HunterKit` sınıfı olarak eklendi (OCP). Dördüncü üye de aynı şekilde gelir. Refactor sırasında eski testler hiç değişmeden geçti, yani oyunun davranışı korunarak yapıldı.
+**Kazanç:** Sylvaine bu yapıyla `Battle`'a ve durum sınıflarına dokunmadan, yeni bir `HunterKit` sınıfı olarak eklendi (OCP). Dördüncü üye de aynı şekilde gelir. Refactor sırasında eski testler hiç değişmeden geçti, yani oyunun davranışı korunarak yapıldı.
 
 ## Strategy · Düşman saldırı planı
 
@@ -91,13 +91,13 @@ Boss'un "canı yarıya inince öfkelen" kuralı artık `WardenPlan`'ın içinde.
 
 **Kazanç:** Yeni bir karşılaşma eklemek ya da düşman dengesini ayarlamak sadece bu dosyayı değiştirir (SRP). `Battle` somut düşman listesini bilmez. Sisli Orman'ın üç karşılaşması (Goblin Patikası, Mantar Korusu, Avcı Kapanı) buraya üç satır olarak eklendi.
 
-**PartyFactory** aynı fikri oyuncu tarafına uygular: kayıttaki ilerlemeye göre partiyi (şövalye, katıldıysa Nera ve Alara) doğru `MoveKit` ile kurar. `Battle` sadece `Party = PartyFactory.Create(Hero);` der.
+**PartyFactory** aynı fikri oyuncu tarafına uygular: kayıttaki ilerlemeye göre partiyi (Aldric, katıldıysa Isolde ve Sylvaine) doğru `MoveKit` ile kurar. `Battle` sadece `Party = PartyFactory.Create(Hero);` der.
 
 ## Decorator
 
 **Sınıflar:** `IDamage` (bileşen), `BaseDamage` (somut bileşen), `DamageDecorator` (soyut dekoratör), `FlatBonus`, `PercentBonus`, `CriticalHit` (somut dekoratörler). Ara sonuç `DamageRoll` kaydında tutulur.
 
-**Problem:** Hasar formülü dört yerde neredeyse aynı şekilde tekrar ediyordu: şövalyenin saldırısı, Nera'nın büyüsü, şövalyenin aldığı hasar, Nera'nın aldığı hasar. Her biri `hasar * (100 + bonus) * (kritik ? 1.5 : 1) / 100` hesabını kendi yazıyordu. Karşı vuruş bonusu, seviye bonusu gibi ekler de formülün içine gömülüydü.
+**Problem:** Hasar formülü dört yerde neredeyse aynı şekilde tekrar ediyordu: şövalyenin saldırısı, Isolde'nin büyüsü, şövalyenin aldığı hasar, Isolde'nin aldığı hasar. Her biri `hasar * (100 + bonus) * (kritik ? 1.5 : 1) / 100` hesabını kendi yazıyordu. Karşı vuruş bonusu, seviye bonusu gibi ekler de formülün içine gömülüydü.
 
 **Çözüm:** Hasar, taban değerin etrafına katman katman sarılarak kurulur:
 
@@ -130,7 +130,7 @@ b.Hit += target => { ... ses, sarsıntı, hasar yazısı ... };
 
 **Kazanç:** Core katmanı Presentation'ı hiç referans almıyor (DIP, katman kuralı). Yeni bir tepki eklemek için savaş koduna dokunmadan yeni bir abone eklemek yeterli.
 
-**Campaign aboneliği:** Hikâye ilerlemesi tam olarak böyle eklendi. `Campaign` (core) `Finished` olayına abone olur, kazanılan bölgeyi `Progress.Cleared` listesine yazar ve Avcı Kapanı kurtarıldığında Alara'yı ekibe katar. `Battle` hikâyeyi, bölgeleri veya Alara'yı hiç bilmez. `Duel`, `Campaign`'i kendi aboneliğinden önce bağlar, böylece kayıt hikâyedeki değişikliği de içerir:
+**Campaign aboneliği:** Hikâye ilerlemesi tam olarak böyle eklendi. `Campaign` (core) `Finished` olayına abone olur, kazanılan bölgeyi `Progress.Cleared` listesine yazar ve Avcı Kapanı kurtarıldığında Sylvaine'i ekibe katar. `Battle` hikâyeyi, bölgeleri veya Sylvaine'i hiç bilmez. `Duel`, `Campaign`'i kendi aboneliğinden önce bağlar, böylece kayıt hikâyedeki değişikliği de içerir:
 
 ```csharp
 campaign.Track(b);                  // önce hikâye

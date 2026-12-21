@@ -14,7 +14,7 @@ public partial class Graveyard : Node3D
     readonly Node3D cemetery=new(), vault=new(), tower=new(), forest=new();
     public readonly Sprite3D Mage=Fighter(.0405f,false);
     public readonly Sprite3D Hunter=Fighter(.072f,false);
-    /// <summary>Avcı Kapanı'nda Alara'yı tutan ağ. Sadece kurtarma savaşında görünür.</summary>
+    /// <summary>Avcı Kapanı'nda Sylvaine'i tutan ağ. Sadece kurtarma savaşında görünür.</summary>
     public readonly Node3D Net=new() { Visible=false };
     public static readonly Vector3 CaptiveSpot=new(-.55f,.18f,-1.7f);
     readonly Random random = new(14);
@@ -176,7 +176,7 @@ void fragment() {
                 Position=new(0,.04f,-2.45f),MaterialOverride=glow});
     }
 
-    /// <summary>Sisli Orman odasını kurar: sık çamlar, kayalar, yeşil sis ışıkları ve Alara'nın ağı.</summary>
+    /// <summary>Sisli Orman odasını kurar: sık çamlar, kayalar, yeşil sis ışıkları ve Sylvaine'in ağı.</summary>
     void BuildForest()
     {
         var rng=new Random(7);
