@@ -24,9 +24,9 @@ public partial class Duel
             var sprite=yard.Rivals[i];
             sprite.Visible=i<b.Foes.Length;
             if(!sprite.Visible) continue;
-            bool caster=b.Foes[i].Caster;
-            sprite.PixelSize=caster?(b.Group?.044f:.052f):b.Boss?.031f:.025f;
-            sprite.Offset=caster?new(0,27):new(-38,52);
+            bool caster=b.Foes[i].Caster, creature=b.Foes[i].Look!=Creature.Undead;
+            sprite.PixelSize=creature?.062f:caster?(b.Group?.044f:.052f):b.Boss?.031f:.025f;
+            sprite.Offset=creature?new(0,26):caster?new(0,27):new(-38,52);
         }
         yard.FocusFoe(b.TargetIndex);
     }
@@ -34,6 +34,7 @@ public partial class Duel
     /// <summary>Duruşu kırılmış düşmanın yere düşme pozunu ayarlar.</summary>
     void FallenPose(Sprite3D sprite,Opponent foe)
     {
+        if(foe.Look!=Creature.Undead) { CreaturePose(sprite,foe.Look,4,Math.Min(15,(int)(foe.BreakAge*32))); return; }
         int width=foe.Caster?140:192;
         int frame=Math.Min(foe.Caster?14:15,(int)(foe.BreakAge*32));
         sprite.Texture=foe.Caster?keeper[3]:enemy[4];
@@ -50,13 +51,14 @@ public partial class Duel
             var e=b.Foes[i];
             bool selected=i==b.TargetIndex;
             rival.Visible=e.Hp>0 || selected;
-            rival.Modulate=e.Frozen?new(.62f,1.38f,2):e.Broken?new(1.5f,.6f,.5f):
+            rival.Modulate=e.Frozen?new(.62f,1.38f,2):e.Broken?new(1.5f,.6f,.5f):e.Look!=Creature.Undead?Colors.White:
                 i==1?new(1.85f,.88f,.68f):i==2?new(1.45f,1.24f,2):Colors.White;
             if(selected || !rival.Visible) continue;
             rival.Position=Home(i);
             bool hit=b.Phase==Phase.Strike && b.Area && b.Time is >=.52f and <.78f;
             if(e.Broken) { FallenPose(rival,e); continue; }
-            if(e.Caster)
+            if(e.Look!=Creature.Undead) CreaturePose(rival,e.Look,hit?3:0,hit?3:0,i*3);
+            else if(e.Caster)
             {
                 rival.Texture=keeper[hit?2:0];
                 rival.RegionRect=new(140*(hit?1:(int)(clock*9)%10),0,140,140);
@@ -79,20 +81,25 @@ public partial class Duel
         {
             if(!b.Alive(slot)) continue;
             bool active=slot==b.Order[0];
-            bool mage=slot==1;
-            Color tint=slot==0?Gold:mage?Violet:new("ff927c");
+            bool ally=b.IsAlly(slot);
+            var who=ally?b.Party[slot].Id:Fighter.Enemy;
+            bool mage=who==Fighter.Mage;
+            Color tint=ally?ColorOf(who):new("ff927c");
             DrawRect(new Rect2(x-33,96,66,62),new Color("100f1df5"));
             DrawRect(new Rect2(x-29,100,58,36),new Color(tint,active?.23f:.09f));
             DrawRect(new Rect2(x-33,96,66,62),active?tint:Steel.Darkened(.35f),false,active?3:1);
             var dst=new Rect2(x-19,99,38,37);
-            if(slot==0)
+            if(who==Fighter.Knight)
                 DrawTextureRectRegion(yard.Hero.Texture,dst,new Rect2(14*144+57,64+29,25,24),new Color(2,2,2));
             else if(mage)
                 DrawTextureRectRegion(companion[0],dst,new Rect2(105,111,39,38),new Color(2,2,2));
-            else if(b.Foes[slot-2].Caster)
+            else if(who==Fighter.Hunter) HunterPortrait(dst);
+            else if(b.Foes[b.FoeIndex(slot)].Look is var look && look!=Creature.Undead)
+                DrawTextureRectRegion(creatures[look][0],dst,CreatureFaces[look],Colors.White);
+            else if(b.Foes[b.FoeIndex(slot)].Caster)
                 DrawTextureRectRegion(keeper[0],dst,new Rect2(56,39,34,33),new Color(2,2,2));
-            else DrawTextureRectRegion(enemy[0],dst,new Rect2(59,23,39,38),slot==3?new Color(2,1,.6f):Colors.White);
-            string label=slot==0?"ŞÖVALYE":mage?"NERA":b.Group?b.Foes[slot-2].Name:"RAKİP";
+            else DrawTextureRectRegion(enemy[0],dst,new Rect2(59,23,39,38),b.FoeIndex(slot)==1?new Color(2,1,.6f):Colors.White);
+            string label=ally?NameOf(who):b.Group?b.Foes[b.FoeIndex(slot)].Name:"RAKİP";
             Text(label,x,152,label.Length>6?11:12,tint);
             if(active) Gem(new(x,163),6,tint);
             x+=78;
@@ -116,6 +123,8 @@ public partial class Duel
             bool marked=i==b.TargetIndex;
             if(b.Phase==Phase.Strike && !marked && b.Time>=.52f && b.Time<1 && e.LastDamage>0)
                 Text("-"+e.LastDamage,p.X,p.Y-170-(b.Time-.52f)*80,29,Gold);
+            if(e==b.FoeHealed && b.Phase==Phase.Enemy && b.Time<1.2f)
+                Text("+"+b.FoeHealing,p.X,p.Y-170-b.Time*60,29,new("9be07a"));
             if(b.Phase!=Phase.Choose) continue;
             DrawRect(new Rect2(c.X-70,c.Y-24,140,50),new Color("0e0c18ed"));
             DrawRect(new Rect2(c.X-70,c.Y-24,140,50),marked?Gold:Steel,false,marked?3:1);

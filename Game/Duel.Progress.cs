@@ -14,8 +14,10 @@ public partial class Duel
     const int RowTop=204, RowHeight=48;
     static readonly Rect2 Confirm=new(564,542,280,54), Back=new(862,542,264,54);
     Member draft;
-    bool magePage;
-    Member Current => magePage?b.Hero.Nera:b.Hero;
+    Fighter statPage;
+    bool magePage => statPage==Fighter.Mage;
+    bool hunterPage => statPage==Fighter.Hunter;
+    Member Current => MemberOf(statPage);
     int selected;
     string savePath, saveError="";
     float noticeUntil;
@@ -56,9 +58,9 @@ public partial class Duel
     }
 
     /// <summary>Karakter ekranını açar. Değişiklikler önce taslak (draft) üzerinde yapılır.</summary>
-    void ShowStats(bool mage=false)
+    void ShowStats(Fighter who=Fighter.Knight)
     {
-        magePage=mage && b.Hero.MageJoined;
+        statPage=Array.IndexOf(Joined,who)>=0?who:Fighter.Knight;
         draft=Current with {Stats=(int[])Current.Stats.Clone()};
         selected=0;
     }
@@ -76,8 +78,8 @@ public partial class Duel
         if(!Dirty) return;
         int gain=(draft.Stats[1]-Current.Stats[1])*8;
         Current.Stats=(int[])draft.Stats.Clone();
-        if(!Ended && magePage && b.MageHp>0) b.MageHp+=gain;
-        if(!Ended && !magePage && b.Hp>0) b.Hp+=gain;
+        var ally=b.Member(statPage);
+        if(!Ended && ally!=null && ally.Hp>0) ally.Hp+=gain;
         SaveProgress();
         PlayCue(1.3f);
     }
@@ -85,7 +87,7 @@ public partial class Duel
     /// <summary>Karakter ekranından çıkar. Onaylanmamış değişiklik varsa önce onları geri alır.</summary>
     void LeaveStats()
     {
-        if(Dirty) { ShowStats(magePage); return; }
+        if(Dirty) { ShowStats(statPage); return; }
         if(Ended)
         {
             NewDuel(b.Hero);
@@ -112,7 +114,9 @@ public partial class Duel
         if(e is not InputEventKey {Pressed:true,Echo:false} k) return;
         switch(k.Keycode)
         {
-            case Key.Tab when b.Hero.MageJoined && !Dirty: ShowStats(!magePage); break;
+            case Key.Tab when Joined.Length>1 && !Dirty:
+                ShowStats(Joined[(Array.IndexOf(Joined,statPage)+1)%Joined.Length]);
+                break;
             case Key.Up: selected=(selected+5)%6; break;
             case Key.Down: selected=(selected+1)%6; break;
             case Key.Left: Adjust(-1); break;
@@ -151,11 +155,11 @@ public partial class Duel
     /// <summary>XP çubuğunu ve savaş sonu ödüllerini (rütbe, altın, ganimet) çizer.</summary>
     void Experience(bool won)
     {
-        bool levelUp=won && !magePage && b.LevelUp;
+        bool levelUp=won && statPage==Fighter.Knight && b.LevelUp;
         bool fillingOld=levelUp && b.Time<.62f;
         int level=draft.Level-(fillingOld?1:0);
         int goal=fillingOld?startGoal:draft.NextXp;
-        int from=magePage?draft.Xp:levelUp && !fillingOld?0:startXp;
+        int from=statPage!=Fighter.Knight?draft.Xp:levelUp && !fillingOld?0:startXp;
         int to=fillingOld?goal:draft.Xp;
         float t=levelUp && !fillingOld?b.Time-.62f:b.Time;
         int xp=won?(int)MathF.Round(Mathf.Lerp(from,to,Slide(t/.52f))):draft.Xp;
@@ -214,10 +218,15 @@ public partial class Duel
         Panel(114,86,403,554);
         Panel(535,86,630,554);
         Corners();
-        Text(magePage?"NERA":!Ended?"KARA ŞÖVALYE":won?"ZAFER":"YENİLGİ",315,150,34,won?Gold:Paper);
-        if(magePage)
+        Text(magePage?"ISOLDE":hunterPage?"SYLVAINE":!Ended?"ALDRIC":won?"ZAFER":"YENİLGİ",315,150,34,won?Gold:Paper);
+        if(hunterPage)
         {
-            // Nera'nın silah bilgisi, şövalyeninki gibi gösterilir. Asa Ekipman sayfasında değişir.
+            Text("Avcı mızrağı",315,192,22,Leaf);
+            Text("Kusursuz atış ve kapan   /   İz",315,224,16,Steel);
+        }
+        else if(magePage)
+        {
+            // Isolde'nin silah bilgisi, şövalyeninki gibi gösterilir. Asa Ekipman sayfasında değişir.
             Text(b.Hero.StaffGear.Name,315,192,22,Ice);
             Text(b.Hero.StaffGear.Passive,315,224,16,Steel);
         }
@@ -225,7 +234,8 @@ public partial class Duel
         {
             Text($"Derece {b.Rank}   +{Progress.VictoryXp} XP   +{b.GoldEarned} altın",315,188,18,Paper);
             Text($"+1 {LootNames[(int)b.Drop]}  ({Rarities[(int)b.Drop]})",315,214,17,LootColors[(int)b.Drop]);
-            if(b.Recruited) Text("Nera ekibe katıldı",315,239,17,Violet);
+            if(b.Recruited) Text("Isolde ekibe katıldı",315,239,17,Violet);
+            if(campaign.Joined==Fighter.Hunter) Text("Sylvaine ekibe katıldı",315,239,17,Leaf);
             if(b.Reward is Sword reward) Text("Yeni kılıç   "+Gear.Get(reward).Name,315,239,17,LootColors[(int)Gear.Get(reward).Rarity]);
         }
         else
@@ -244,7 +254,7 @@ public partial class Duel
             Text("x"+b.Hero.Loot[i],439,y,19,Paper);
         }
 
-        Text(b.Hero.MageJoined?(magePage?"NERA   /   NİTELİKLER":"ŞÖVALYE   /   NİTELİKLER"):"NİTELİKLER",846,147,26,magePage?Violet:Paper);
+        Text(Joined.Length>1?NameOf(statPage)+"   /   NİTELİKLER":"NİTELİKLER",846,147,26,statPage==Fighter.Knight?Paper:ColorOf(statPage));
         Text($"Dağıtılabilir puan   {draft.Points}",846,187,22,draft.Points>0?Gold:Steel);
         for(int i=0;i<6;i++)
         {
@@ -259,13 +269,13 @@ public partial class Duel
             Text(draft.Stats[i].ToString(),1043,y+30,22,changed?Ice:Paper);
             Text("+",1101,y+30,25,draft.Points>0&&!capped?Gold:Steel);
         }
-        int hp=(magePage?72+4*(draft.Level-1):100)+draft.Stats[1]*8;
-        Text($"Can {hp}   Hasar +%{draft.Stats[0]*3+(magePage?0:b.Hero.Weapon.Power)}   Koruma %{draft.Stats[2]*2}   Karşı +%{draft.Stats[3]*5}   Kritik %{draft.Stats[4]}   Hız {(magePage?12:14)+draft.Stats[5]}",846,518,14,Paper);
+        int hp=(magePage?72+4*(draft.Level-1):hunterPage?84+5*(draft.Level-1):100)+draft.Stats[1]*8;
+        Text($"Can {hp}   Hasar +%{draft.Stats[0]*3+(statPage==Fighter.Knight?b.Hero.Weapon.Power:0)}   Koruma %{draft.Stats[2]*2}   Karşı +%{draft.Stats[3]*5}   Kritik %{draft.Stats[4]}   Hız {PartyFactory.KitOf(statPage).BaseSpeed+draft.Stats[5]}",846,518,14,Paper);
         DrawRect(Confirm,Dirty?new("724126"):new("262035"));
         DrawRect(Back,new Color("382b4c"));
         Text("ENTER   Onayla",704,578,21,Dirty?Gold:Steel);
         Text(Dirty?"ESC   Geri al":Ended?"R   Kasaba":"C   Geri dön",994,578,21,Paper);
-        Text(b.Hero.MageJoined?(Dirty?"ENTER   Kaydet    /    ESC   Geri al":"TAB   Karakter değiştir     /     Yön tuşları   Puan ver"):"Yön tuşlarıyla seç ve dağıt  /  Fareyle - veya +",846,621,16,Steel);
-        if(saveError=="") Text(Dirty?"Değişiklikleri onayla":noticeUntil>clock?"Kaydedildi":"KARA YEMİN    v0.6",640,690,18,Dirty?Gold:Ice);
+        Text(Joined.Length>1?(Dirty?"ENTER   Kaydet    /    ESC   Geri al":"TAB   Karakter değiştir     /     Yön tuşları   Puan ver"):"Yön tuşlarıyla seç ve dağıt  /  Fareyle - veya +",846,621,16,Steel);
+        if(saveError=="") Text(Dirty?"Değişiklikleri onayla":noticeUntil>clock?"Kaydedildi":"KARA YEMİN    v0.7",640,690,18,Dirty?Gold:Ice);
     }
 }

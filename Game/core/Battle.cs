@@ -1,9 +1,10 @@
 using System;
+using System.Linq;
 
 /// <summary>Savaşın geçtiği yer. EncounterFactory hangi düşmanların geleceğini buna göre seçer.</summary>
-public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid }
-/// <summary>Sırası gelen taraf: şövalye, Nera veya düşman.</summary>
-public enum Fighter { Knight, Nera, Enemy }
+public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid, Trail, Grove, Snare }
+/// <summary>Sırası gelen taraf: şövalye, Isolde, Sylvaine (avcı) veya düşman.</summary>
+public enum Fighter { Knight, Mage, Hunter, Enemy }
 /// <summary>Savaş aşamaları. Her birinin davranışı Battle.States.cs içindeki bir State sınıfındadır (State deseni). Sunum katmanı sadece bu enum değerini okur.</summary>
 public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, Stagger, End }
 /// <summary>Oyuncunun hamlesi (Heavy, Chain, Fury) veya savunma sonucu (Dodge, Parry, Miss).</summary>
@@ -33,26 +34,44 @@ public sealed partial class Battle
     public bool Tower => Location==Encounter.Tower;
     public bool Recruited {get; private set;}
     public Fighter Turn {get; private set;} = Fighter.Knight;
-    public Fighter Defender {get; private set;} = Fighter.Knight;
-    /// <summary>Düşmanın bu tur kime saldıracağını seçer. Nera hayattaysa turlara göre şövalye ve Nera arasında sırayla değişir.</summary>
-    Fighter TargetOf(int enemy) => MageHp>0 && (Hp==0 || (Round+enemy)%2==0) ? Fighter.Nera : Fighter.Knight;
-    public bool Casting => Turn==Fighter.Nera;
-    public bool MageTarget => Turn==Fighter.Enemy && Defender==Fighter.Nera;
-    public bool HasMage {get;}
+    /// <summary>Savaştaki parti üyeleri. Dizideki sıra aynı zamanda inisiyatif slot numarasıdır (0 şövalye).</summary>
+    public Ally[] Party {get;}
+    /// <summary>Verilen karakter partideyse onu, değilse null döndürür.</summary>
+    public Ally Member(Fighter id) => Array.Find(Party,a=>a.Id==id);
+    public Ally Knight => Party[0];
+    public Ally Mage => Member(Fighter.Mage);
+    // acting: sırası gelen (veya en son oynayan) üye. defending: düşmanın o an saldırdığı üye.
+    Ally acting, defending;
+    public Fighter Defender => defending.Id;
+    /// <summary>O an öne çıkan üye: oyuncu sırasında oynayan, düşman sırasında savunan.</summary>
+    public Ally Current => Turn==Fighter.Enemy?defending:acting;
+    /// <summary>Düşmanın bu tur kime saldıracağını seçer. Hayattaki üyeler arasında turlara göre sırayla değişir.</summary>
+    Ally TargetOf(int enemy)
+    {
+        var standing=Array.FindAll(Party,a=>a.Hp>0);
+        return standing[(Round+enemy+1)%standing.Length];
+    }
+    public bool Casting => Turn==Fighter.Mage;
+    public bool MageTarget => Turn==Fighter.Enemy && Defender==Fighter.Mage;
+    public bool HasMage => Mage!=null;
     public bool Won => Phase==Phase.End && Cleared;
-    public int MageMaxHp => HasMage?Hero.NeraMax:0;
-    public int MageHp;
-    public int KnightRage {get; private set;}
-    public int MageRage {get; private set;}
+    // Şövalye ve Isolde için kısayollar. Sunum katmanı ve testler bunları okur.
+    public int Hp { get=>Knight.Hp; set=>Knight.Hp=value; }
+    public int MageHp { get=>Mage?.Hp??0; set { if(Mage!=null) Mage.Hp=value; } }
+    public int MageMaxHp => Mage?.MaxHp??0;
+    public int KnightRage => Knight.Rage;
+    public int MageRage => Mage?.Rage??0;
     public int Rage
     {
-        get => Casting || MageTarget ? MageRage : KnightRage;
-        private set { if(Casting || MageTarget) MageRage=value; else KnightRage=value; }
+        get => Current.Rage;
+        private set => Current.Rage=value;
     }
     public int Healing {get; private set;}
-    public bool HealMage {get; private set;}
-    public int Beats => Casting?2:Hero.Weapon.Beats;
-    public float Pace => Casting?.62f:Hero.Weapon.Pace;
+    /// <summary>Seri sonunda iyileştirilecek üye (yoksa null).</summary>
+    public Ally HealTarget {get; private set;}
+    public bool HealMage => HealTarget!=null && HealTarget.Id==Fighter.Mage;
+    public int Beats => acting.Kit.Beats(acting);
+    public float Pace => acting.Kit.Pace(acting);
     public const float Flight=.46f;
     public bool Enraged => Boss && WardenPlan.Enraged(Foe);
     public Sword? Reward {get;private set;}
@@ -66,15 +85,15 @@ public sealed partial class Battle
     public string Rank { get; private set; }
     int attacks, incomingHits;
 
-    /// <summary>Yeni bir savaş kurar: kahramanın canını doldurur, Nera katıldıysa ekler, düşmanları üretip ilk turu başlatır.</summary>
+    /// <summary>Yeni bir savaş kurar: kahramanın canını doldurur, Isolde katıldıysa ekler, düşmanları üretip ilk turu başlatır.</summary>
     public Battle(Progress hero=null,Encounter location=Encounter.Cemetery)
     {
         Hero=hero ?? new Progress();
         Location=location;
-        Hp=Hero.MaxHp;
-        HasMage=Hero.MageJoined;
-        if(HasMage) Hero.Recruit();
-        MageHp=MageMaxHp;
+        if(Hero.MageJoined) Hero.Recruit();
+        if(Hero.HunterJoined) Hero.RecruitHunter();
+        Party=PartyFactory.Create(Hero);
+        acting=defending=Knight;
         SetupTeam();
     }
 
@@ -92,7 +111,7 @@ public sealed partial class Battle
     /// <summary>Zafer puanını (can, kusursuz vuruş, parry ve kaçınma oranı) hesaplar, rütbe (C/B/A/S), altın, XP, ganimet ve kılıç ödülünü verir.</summary>
     void GrantRewards()
     {
-        int score=40*(Hp+MageHp)/(Hero.MaxHp+MageMaxHp) + 30*PerfectHits/Math.Max(1,attacks)
+        int score=40*Party.Sum(a=>a.Hp)/Party.Sum(a=>a.MaxHp) + 30*PerfectHits/Math.Max(1,attacks)
             + (30*Parries+24*Dodges)/Math.Max(1,incomingHits);
         int tier=score>=90 ? 3 : score>=70 ? 2 : score>=45 ? 1 : 0;
         Rank="CBAS"[tier].ToString();
@@ -113,26 +132,25 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// Oyuncunun vereceği hasarı hesaplar. Şövalye için Progress.AttackDamage çağrılır, Nera için büyü hasarı burada kurulur.
-    /// Decorator deseni: taban hasar FlatBonus, PercentBonus ve CriticalHit ile sarılır, formül tek yerde kalır.
+    /// Öne çıkan üyenin vereceği hasarı hesaplar. Kritik ihtimali üyenin Şans statından gelir.
+    /// Strategy deseni: formülü üyenin kiti kurar (şövalye kılıçla, Isolde büyüyle), Battle karakteri bilmez.
     /// </summary>
     int Outgoing(int amount,bool counter)
     {
-        Member member=Casting || MageTarget?Hero.Nera:Hero;
-        Critical=Random.Shared.Next(100)<member.Stats[(int)Stat.Luck];
-        if(!Casting && !MageTarget) return Hero.AttackDamage(amount,counter,Critical);
-        // Nera'nın büyüsü: seviye bonusu + stat yüzdesi + kritik (Decorator zinciri)
-        IDamage spell=new FlatBonus(new BaseDamage(amount),member.Level*MageLevelBonus);
-        spell=new PercentBonus(spell,counter ? Member.MasteryPercent*member.Stats[(int)Stat.Mastery]
-            : Member.StrengthPercent*member.Stats[(int)Stat.Strength]);
-        if(Critical) spell=new CriticalHit(spell);
-        return spell.Roll().Resolve(MidpointRounding.ToEven);
+        var member=Current;
+        Critical=Random.Shared.Next(100)<member.Stat(Stat.Luck);
+        return member.Kit.Outgoing(member,amount,counter,Critical);
     }
 
-    /// <summary>Nera'nın alacağı hasarı Dayanıklılık statıyla azaltır. Decorator deseni: azaltma negatif bir PercentBonus katmanıdır.</summary>
-    int MageIncoming(int amount) =>
-        new PercentBonus(new BaseDamage(amount),-Member.EndurancePercent*Hero.Nera.Stats[(int)Stat.Endurance])
-            .Roll().Resolve(MidpointRounding.ToEven);
+    /// <summary>Hayattaki üyeler arasında can yüzdesi en düşük olanı seçer ve en fazla cap kadar iyileştirmeyi hazırlar. İyileşme vuruş inince uygulanır.</summary>
+    public void HealWeakest(int cap)
+    {
+        Ally weakest=null;
+        foreach(var a in Party)
+            if(a.Hp>0 && (weakest==null || (long)a.Hp*weakest.MaxHp<(long)weakest.Hp*a.MaxHp)) weakest=a;
+        HealTarget=weakest;
+        Healing=weakest==null?0:Math.Min(cap,weakest.MaxHp-weakest.Hp);
+    }
 
     public const float HeavyTarget = 1, Guard = .155f, Evade = .26f;
     public const float Approach = .55f, Recoil = .29f;
@@ -141,10 +159,10 @@ public sealed partial class Battle
     public Swing Swing => sequence[index];
     public float RunUp => !Spellcaster && index==0 ? Approach : 0;
     public float Impact => RunUp + Swing.Duration + (Spellcaster?Flight:0);
-    public bool Continues => !Foe.Broken && (MageTarget?MageHp:Hp)>0 && EnemyHp>0 && index+1 < sequence.Length;
+    public bool Continues => !Foe.Broken && defending.Hp>0 && EnemyHp>0 && index+1 < sequence.Length;
     public float AttemptAge { get; private set; } = 1;
     public Move Attempt { get; private set; }
-    public int Hp, Hits, Round = 1;
+    public int Hits, Round = 1;
     public Move Move;
     public float Time;
     public string Result = "";

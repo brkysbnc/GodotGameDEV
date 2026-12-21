@@ -1,0 +1,5 @@
+Monsters Creatures Fantasy by LuizMelo
+https://luizmelo.itch.io/monsters-creatures-fantasy
+License: Creative Commons Zero v1.0 Universal (CC0), as stated on the pack's itch.io page.
+Can be used in commercial and non-commercial projects. Credit is appreciated, not required.
+Only the goblin, mushroom and flying eye sheets are used. The flying eye's Flight sheet is renamed Idle.png.

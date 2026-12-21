@@ -25,7 +25,7 @@ public static class BattleChecks
     /// <summary>Grup savaşı, sıra, hedef ve durum etkisi testleri.</summary>
     static void Tactics()
     {
-        var team=new Progress { MageJoined=true, Nera=new Member { Level=3, Stats=[0,0,0,0,0,3] } };
+        var team=new Progress { MageJoined=true, Mage=new Member { Level=3, Stats=[0,0,0,0,0,3] } };
         var raid=new Battle(team,Encounter.Raid);
         Check(raid.Order.SequenceEqual(new[]{1,0,3,4,2}),"Initiative includes fast enemies");
         raid.Aim(1);
@@ -70,11 +70,110 @@ public static class BattleChecks
         Check(burn.Won && burn.Hero.Gold==burn.GoldEarned,"Burn victory rewarded");
     }
 
+    /// <summary>Üç kişilik parti: Sylvaine'in sırası, alan serisi, iz etkisi ve kaydı.</summary>
+    static void Hunter()
+    {
+        var team=new Progress { MageJoined=true };
+        team.RecruitHunter();
+        var hunt=new Battle(team,Encounter.Patrol);
+        Check(hunt.Party.Length==3 && hunt.Turn==Fighter.Hunter && hunt.Order[0]==2,"Fastest hunter acts first");
+        Check(hunt.Order.SequenceEqual(new[]{2,0,4,1,3}),"Three-member initiative");
+        Attack(hunt);
+        Check(hunt.Foes[0].Marked==HunterKit.MarkOnPerfect && hunt.Foes[0].LastDamage==46,"Perfect arrow marks the target");
+        Check(hunt.Turn==Fighter.Knight && hunt.Member(Fighter.Hunter).Rage==16 && hunt.Rage==0,"Hunter rage is separate");
+        Attack(hunt);
+        Check(hunt.Foes[0].Marked==HunterKit.MarkOnPerfect-1 && hunt.Foes[0].LastDamage==45,"Mark adds a quarter and fades");
+        var rain=new Battle(team,Encounter.Raid);
+        Attack(rain,true);
+        Check(Array.TrueForAll(rain.Foes,e=>e.LastDamage>0) && rain.Healing==0,"Arrow rain hits every enemy");
+        var pinned=new Battle(team,Encounter.Patrol);
+        pinned.Member(Fighter.Hunter).Rage=Battle.MaxRage;
+        pinned.Select(Move.Fury);
+        pinned.Tick(.55f);
+        Check(Array.TrueForAll(pinned.Foes,e=>e.Marked==HunterKit.MarkOnFury),"Hunter's snare marks everyone");
+        string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+        try
+        {
+            team.Hunter.Spend(Stat.Speed);
+            SaveGame.Store(path,new Progress { HunterJoined=true, Hunter=new Member { Level=2, Stats=[0,0,0,0,0,1] } });
+            var saved=SaveGame.Load(path);
+            Check(saved.HunterJoined && saved.Hunter.Stats[5]==1 && new Battle(saved).Member(Fighter.Hunter)!=null,"Hunter saved");
+            File.WriteAllText(path,"""{"Level":3,"Xp":5,"Gold":1,"Stats":[0,0,0,0,0,0],"Loot":[0,0,0,0],"HunterJoined":true}""");
+            Check(SaveGame.Load(path).Hunter.Level==3,"Hunter starts at the knight's level");
+        }
+        finally { File.Delete(path); }
+    }
+
+    /// <summary>Bir savaşı bütün düşmanları bir canda bırakıp alan saldırısıyla kazanır.</summary>
+    static void Sweep(Battle b)
+    {
+        for(int i=0;i<40 && b.Phase!=Phase.Choose;i++) b.Tick(.5f);
+        foreach(var e in b.Foes) e.Hp=1;
+        b.Current.Rage=Battle.MaxRage;
+        b.Select(Move.Fury);
+        b.Tick(.55f);
+        b.Tick(.8f);
+    }
+
+    /// <summary>Sisli Orman: bölge kilitleri, Observer ile ilerleme, Sylvaine'in katılması ve şifacı mantar.</summary>
+    static void Mistwood()
+    {
+        var hero=new Progress();
+        var campaign=new Campaign(hero);
+        var trail=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Trail);
+        var grove=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Grove);
+        var snare=Array.Find(Campaign.Regions,r=>r.Encounter==Encounter.Snare);
+        Check(!campaign.Unlocked(Chapter.Mistwood) && !campaign.IsOpen(trail),"Forest needs Isolde");
+        hero.Recruit();
+        Check(campaign.IsOpen(trail) && !campaign.IsOpen(grove),"Trail first");
+        Check(Campaign.Of(Chapter.Mistwood).Length==3 && hero.Cleared.Length==0,"Three forest regions");
+        var won=new Battle(hero,Encounter.Trail);
+        campaign.Track(won);
+        Sweep(won);
+        Check(won.Won && hero.Cleared.SequenceEqual(new[]{Encounter.Trail}) && campaign.IsOpen(grove) && campaign.Joined==null,"Victory opens the grove");
+
+        var grovefight=new Battle(hero,Encounter.Grove);
+        var shroom=grovefight.Foes[1];
+        Check(shroom.Plan is HealerPlan && grovefight.Order.Last()==3,"Slow healer acts last");
+        grovefight.Foes[0].Hp=50;
+        var plan=(HealerPlan)shroom.Plan;
+        var (target,amount)=plan.Support(new AttackContext(1,0,1,shroom,grovefight.Foes));
+        Check(target==grovefight.Foes[0] && amount==HealerPlan.Heal && target.Hp==80,"Healer mends the weakest ally");
+        target.Hp=target.MaxHp*3/4;
+        Check(plan.Support(new AttackContext(1,0,1,shroom,grovefight.Foes)).Amount==0,"Healer only mends the badly hurt");
+        campaign.Track(grovefight);
+        Sweep(grovefight);
+        Check(campaign.IsOpen(snare) && !hero.HunterJoined,"Snare opens");
+        var rescue=new Battle(hero,Encounter.Snare);
+        Check(rescue.Party.Length==2 && rescue.Foes.Length==3,"Sylvaine is captive during the rescue");
+        campaign.Track(rescue);
+        Sweep(rescue);
+        Check(hero.HunterJoined && campaign.Joined==Fighter.Hunter && new Battle(hero).Party.Length==3,"Sylvaine joins after the rescue");
+        var again=new Battle(hero,Encounter.Snare);
+        campaign.Track(again);
+        Sweep(again);
+        Check(campaign.Joined==null && hero.Cleared.Length==3,"No duplicate recruit or clear");
+        string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+        try
+        {
+            SaveGame.Store(path,hero);
+            var saved=SaveGame.Load(path);
+            Check(saved.Cleared.SequenceEqual(hero.Cleared) && saved.HunterJoined,"Campaign progress saved");
+            saved.Cleared=[Encounter.Trail,Encounter.Trail];
+            SaveGame.Store(path,saved);
+            try { SaveGame.Load(path); throw new Exception("Duplicate clear accepted"); }
+            catch(InvalidDataException) {}
+        }
+        finally { File.Delete(path); }
+    }
+
     /// <summary>Bütün testleri çalıştırır.</summary>
     public static void Run()
     {
         RelicPreview.CheckSwing();
         Tactics();
+        Hunter();
+        Mistwood();
         var b = new Battle();
         int events=0;
         b.Hit += _ => events++;
@@ -222,7 +321,7 @@ public static class BattleChecks
         var party=new Battle(rescue) { Hp=60 };
         Check(party.HasMage && !party.Casting && !rescueWin.HasMage,"Party joins next battle");
         Attack(party);
-        Check(party.Casting && party.Phase==Phase.Choose && party.Beats==2 && party.Round==1,"Knight then Nera");
+        Check(party.Casting && party.Phase==Phase.Choose && party.Beats==2 && party.Round==1,"Knight then Isolde");
         Check(party.KnightRage==16 && party.Rage==0,"Separate rage");
         Attack(party,true);
         Check(party.Hp==78 && party.MageRage==16 && party.Phase==Phase.Enemy && !party.MageTarget,"Heal then enemy");
@@ -231,7 +330,7 @@ public static class BattleChecks
         Check(party.Turn==Fighter.Knight && party.Round==2 && party.Hp==57 && party.MageHp==party.MageMaxHp,"Knight targeted");
         Attack(party);
         Attack(party);
-        Check(party.MageTarget && party.Phase==Phase.Enemy,"Enemy targets Nera");
+        Check(party.MageTarget && party.Phase==Phase.Enemy,"Enemy targets Isolde");
         party.Tick(party.Impact+.1f);
         party.Tick(1.1f);
         Check(party.MageHp==party.MageMaxHp-26 && party.Hp==57 && party.Round==3,"Independent health");
@@ -257,10 +356,10 @@ public static class BattleChecks
         Attack(lastKnight);
         lastKnight.Tick(lastKnight.Impact+.1f);
         lastKnight.Tick(1.1f);
-        Check(lastKnight.MageHp==0 && lastKnight.Turn==Fighter.Knight,"Nera down");
+        Check(lastKnight.MageHp==0 && lastKnight.Turn==Fighter.Knight,"Isolde down");
         lastKnight.Hp=1;
         Attack(lastKnight);
-        Check(lastKnight.Phase==Phase.Enemy && !lastKnight.MageTarget,"Skip fallen Nera");
+        Check(lastKnight.Phase==Phase.Enemy && !lastKnight.MageTarget,"Skip fallen Isolde");
         gold=rescue.Gold;
         lastKnight.Tick(lastKnight.Impact+.1f);
         lastKnight.Tick(1.1f);
@@ -275,12 +374,17 @@ public static class BattleChecks
             Check(old.Stats.Length==6 && old.Stats[5]==0,"Migrate speed");
             File.WriteAllText(path,"""{"Level":4,"Xp":5,"Gold":1,"Stats":[0,0,0,9,0],"Loot":[1,1,0,0],"MageJoined":true}""");
             var legacy=SaveGame.Load(path);
-            Check(legacy.Nera.Level==4 && legacy.Nera.Points==9 && legacy.Points==0,"Migrate party");
-            legacy.Nera.Spend(Stat.Speed);
+            Check(legacy.Mage.Level==4 && legacy.Mage.Points==9 && legacy.Points==0,"Migrate party");
+            legacy.Mage.Spend(Stat.Speed);
             legacy.VenomStaff=true;
             SaveGame.Store(path,legacy);
             var partySave=SaveGame.Load(path);
-            Check(partySave.Nera.Stats[5]==1 && partySave.Stats[5]==0 && partySave.VenomStaff,"Staff and speed saved independently");
+            Check(File.ReadAllText(path).Contains("\"Nera\":"),"Mage keeps its old save key");
+            File.WriteAllText(path,"""{"Level":2,"Xp":0,"Gold":0,"Stats":[0,0,0,0,0,0],"Loot":[0,0,0,0],"MageJoined":true,"Nera":{"Level":2,"Xp":7,"Stats":[0,0,0,0,0,1]}}""");
+            var named=SaveGame.Load(path);
+            Check(named.Mage.Xp==7 && named.Mage.Stats[5]==1,"Old saves keep Isolde's progress");
+            SaveGame.Store(path,partySave);
+            Check(partySave.Mage.Stats[5]==1 && partySave.Stats[5]==0 && partySave.VenomStaff,"Staff and speed saved independently");
             SaveGame.Store(path,rescue);
             Check(new Battle(SaveGame.Load(path)).HasMage,"Saved party");
             SaveGame.Store(path,shopper);

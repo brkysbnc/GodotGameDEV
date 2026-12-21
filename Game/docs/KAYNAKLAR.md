@@ -4,11 +4,11 @@
 
 ## v0.6 • Taktiksel savaşlar
 
-Nera katıldıktan sonra **M** ile haritayı aç. Kül Mezarlığı'nda **G** tuşuyla tekli savaş, iki kişilik Devriye ve üç kişilik Pusu arasında geçiş yap. Enter savaşı başlatır. Devriye ve Pusu tekrar oynanabilir. Her zaferde karakter başına 120 XP kazanırsın. Grubun temel altın ödülü 90 veya 135'tir.
+Isolde katıldıktan sonra **M** ile haritayı aç. Kül Mezarlığı'nda **G** tuşuyla tekli savaş, iki kişilik Devriye ve üç kişilik Pusu arasında geçiş yap. Enter savaşı başlatır. Devriye ve Pusu tekrar oynanabilir. Her zaferde karakter başına 120 XP kazanırsın. Grubun temel altın ödülü 90 veya 135'tir.
 
-**A / D**, yön tuşları veya düşmana tıklayarak hedefi değiştir. Altın çerçeve seçtiğin düşmanı, üstteki portreler turun kalan sırasını gösterir. Hızlı olan önce oynar. Şövalyenin başlangıç hızı 14, Nera'nın 12'dir. Hıza verilen puanlar bir sonraki turun başında sıraya yansır.
+**A / D**, yön tuşları veya düşmana tıklayarak hedefi değiştir. Altın çerçeve seçtiğin düşmanı, üstteki portreler turun kalan sırasını gösterir. Hızlı olan önce oynar. Aldric'in başlangıç hızı 14, Isolde'nin 12'dir. Hıza verilen puanlar bir sonraki turun başında sıraya yansır.
 
-**C** ile karakter ekranına gir. **Tab** ile Şövalye ve Nera arasında geçiş yap. Her birinin seviyesi, XP'si, puanları, canı ve öfkesi ayrıdır. Puanları yön tuşlarıyla dağıt. Kasabada Nera'nın sayfasında **X** ile asasını değiştir. **Enter** değişiklikleri kaydeder, **Esc** onaylanmamış seçimleri geri alır.
+**C** ile karakter ekranına gir. **Tab** ile Aldric ve Isolde arasında geçiş yap. Her birinin seviyesi, XP'si, puanları, canı ve öfkesi ayrıdır. Puanları yön tuşlarıyla dağıt. Kasabada Isolde'nin sayfasında **X** ile asasını değiştir. **Enter** değişiklikleri kaydeder, **Esc** onaylanmamış seçimleri geri alır.
 
 ### Duruş ve etkiler
 
@@ -20,9 +20,22 @@ Düşman canının altındaki mavi çubuk duruşu gösterir. Kusursuz ağır sal
 - **Zehir** Baldıran Asası ile kusursuz Zehir Mührü, üç düşman hamlesi boyunca hedefin azami canının %5'i kadar hasar verir.
 - **Sersemleme** Gece Yarığı, hayatta kalan düşmanlara bir hamle kaybettirir.
 
+## v0.7 • Sisli Orman ve Sylvaine
+
+Isolde katıldıktan sonra haritada **TAB** ile Sisli Orman sayfasına geç. Bölgeler sırayla açılır: **Goblin Patikası** (iki goblin), **Mantar Korusu** (goblin ve şifacı mantar) ve **Avcı Kapanı** (goblin, uçan göz ve mantar). Mantar, canı %60'ın altına inen arkadaşını sırası gelince 30 can iyileştirir. Avcı Kapanı'nı ilk kez geçince avcı **Sylvaine** ekibe katılır. Bütün bölgeler tekrar oynanabilir.
+
+Sylvaine partinin en hızlısıdır (taban hız 16).
+
+- **Delici Mızrak** için Space'i tut ve erken bırak (0,9 sn). Kusursuz atış hedefe iki **iz** bırakır.
+- **Mızrak Yağmuru** için 2'ye bas ve üç kez zamanında Space'e bas. Bütün düşmanlara iner.
+- **Avcı Kapanı** öfke 100 iken 3. Bütün düşmanlara iner ve hepsine iki iz bırakır.
+- **İz** taşıyan düşman sonraki her darbeden %25 fazla hasar alır, her darbede bir iz silinir.
+
+Karakter ekranında **Tab** Aldric, Isolde ve Sylvaine arasında geçer.
+
 ## Büyücü Kulesi ve parti savaşları
 
-Kemik Bekçisi'ni veya Kor Muhafızı'nı yendikten sonra haritadaki Büyücü Kulesi açılır. Önceki kayıtta Kemik Dişi ya da Kor Yarası varsa doğrudan girebilirsin. Mühürdar'ın asasını ve üzerindeki büyünün yönünü izle. Savunma için F veya Space kullan. İlk zaferde Nera kalıcı olarak ekibe katılır.
+Kemik Bekçisi'ni veya Kor Muhafızı'nı yendikten sonra haritadaki Büyücü Kulesi açılır. Önceki kayıtta Kemik Dişi ya da Kor Yarası varsa doğrudan girebilirsin. Mühürdar'ın asasını ve üzerindeki büyünün yönünü izle. Savunma için F veya Space kullan. İlk zaferde Isolde kalıcı olarak ekibe katılır.
 
 Her turda ayakta kalan her üye için bir hamle seçersin. Sırası gelen veya saldırıya uğrayan karakter öne çıkar. F ile savuştur veya Space ile kaçın.
 
@@ -30,7 +43,7 @@ Her karakterin canı ve öfkesi ayrıdır. Biri düşerse kalan karakter savaşm
 
 - **Buz Mührü** veya **Zehir Mührü** için Space'i tutup çemberde bırak.
 - **Ay Şifası** için 2 ile başla ve iki kez zamanında Space'e bas. Seçilen düşmana tam, diğerlerine yarı hasar verir ve hayattaki üyeler arasında can yüzdesi en düşük olana en fazla 18 can kazandırır.
-- **Gece Yarığı** için Nera'nın öfkesi 100 iken 3'e bas. İki karakterin de öfke saldırısı diğer düşmanlara %75 hasar verir.
+- **Gece Yarığı** için Isolde'nin öfkesi 100 iken 3'e bas. İki karakterin de öfke saldırısı diğer düşmanlara %75 hasar verir.
 
 ## Ses ve ekipman
 
@@ -67,7 +80,10 @@ Zaferden ve stat onayından sonra oyun otomatik kaydeder. Yenilgide ilerlemen ko
 
 ## Görseller ve sesler
 
-- LuizMelo • [Evil Wizard 3](https://luizmelo.itch.io/evil-wizard-3) ve [Evil Wizard 2](https://luizmelo.itch.io/evil-wizard-2) · Mühürdar ve Nera animasyonları, CC0. Lisanslar art/warden ve art/ally klasörlerinde.
+- LuizMelo • [Evil Wizard 3](https://luizmelo.itch.io/evil-wizard-3) ve [Evil Wizard 2](https://luizmelo.itch.io/evil-wizard-2) · Mühürdar ve Isolde animasyonları, CC0. Lisanslar art/warden ve art/ally klasörlerinde.
+
+- LuizMelo • [Huntress](https://luizmelo.itch.io/huntress) · Sylvaine'in animasyonları, CC0, art/hunter/License.txt
+- LuizMelo • [Monsters Creatures Fantasy](https://luizmelo.itch.io/monsters-creatures-fantasy) · goblin, mantar ve uçan göz, CC0, art/creatures/License.txt
 
 - [Quaternius — Medieval Village MegaKit Standard](https://quaternius.itch.io/medieval-village-megakit) · CC0, art/village/License_Standard.txt
 - [Amanz — Fantasy Map Assets Pack Lite](https://amanz.itch.io/fantasy-map-assets-pack-lite) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Seçili görseller kaynak klasöründe değişmeden yer alır. Oyunda ölçeklenip katmanlar halinde birleştirilir.

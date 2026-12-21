@@ -8,7 +8,7 @@ GitHub’da bu özel depoya erişimi olan hesapla oturum aç. ZIP’in tamamın�
 
 [Sürüm sayfası](https://github.com/brkysbnc/GodotGameDEV/releases/tag/v0.6) · [Oynanış ve kontroller](Game/docs/KAYNAKLAR.md)
 
-**Kara Yemin v0.6** · Godot 4.7.2 .NET ile geliştirilen 2.5D sıra tabanlı RPG. Şövalyeyle kasabadan yola çık, Büyücü Kulesi’nde Nera’yı kurtar ve sonraki savaşlarda iki karakterin de hamlelerini yönet. Nera katıldıktan sonra haritada Kül Mezarlığı’nı seçip **G** ile iki veya üç düşmanlı savaşa geç.
+**Kara Yemin v0.6** · Godot 4.7.2 .NET ile geliştirilen 2.5D sıra tabanlı RPG. Kara Şövalye Aldric’le kasabadan yola çık, Büyücü Kulesi’nde Isolde’yi kurtar ve sonraki savaşlarda iki karakterin de hamlelerini yönet. Isolde katıldıktan sonra haritada Kül Mezarlığı’nı seçip **G** ile iki veya üç düşmanlı savaşa geç.
 
 ## Windows’ta kaynak kodla geliştirme
 
