@@ -2,9 +2,9 @@ using System;
 using System.Linq;
 
 /// <summary>Savaşın geçtiği yer. EncounterFactory hangi düşmanların geleceğini buna göre seçer.</summary>
-public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid, Trail, Grove, Snare }
-/// <summary>Sırası gelen taraf: şövalye, Isolde, Sylvaine (avcı) veya düşman.</summary>
-public enum Fighter { Knight, Mage, Hunter, Enemy }
+public enum Encounter { Cemetery, Vault, Tower, Patrol, Raid, Trail, Grove, Snare, Cells, Keep, Gate, Throne }
+/// <summary>Sırası gelen taraf: şövalye, Isolde, Sylvaine (avcı), Kaelen (sürgün kılıççı) veya düşman.</summary>
+public enum Fighter { Knight, Mage, Hunter, Warrior, Enemy }
 /// <summary>Savaş aşamaları. Her birinin davranışı Battle.States.cs içindeki bir State sınıfındadır (State deseni). Sunum katmanı sadece bu enum değerini okur.</summary>
 public enum Phase { Choose, Charge, Combo, Strike, Enemy, Recover, Stagger, End }
 /// <summary>Oyuncunun hamlesi (Heavy, Chain, Fury) veya savunma sonucu (Dodge, Parry, Miss).</summary>
@@ -74,6 +74,8 @@ public sealed partial class Battle
     public float Pace => acting.Kit.Pace(acting);
     public const float Flight=.46f;
     public bool Enraged => Boss && WardenPlan.Enraged(Foe);
+    /// <summary>Taht Salonu: Kral'ın son savaşı.</summary>
+    public bool Royal => Location==Encounter.Throne;
     public Sword? Reward {get;private set;}
     public bool Critical { get; private set; }
     public int PerfectHits { get; private set; }
@@ -92,6 +94,7 @@ public sealed partial class Battle
         Location=location;
         if(Hero.MageJoined) Hero.Recruit();
         if(Hero.HunterJoined) Hero.RecruitHunter();
+        if(Hero.WarriorJoined) Hero.RecruitWarrior();
         Party=PartyFactory.Create(Hero);
         acting=defending=Knight;
         SetupTeam();

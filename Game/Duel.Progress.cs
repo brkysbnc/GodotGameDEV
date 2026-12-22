@@ -17,6 +17,7 @@ public partial class Duel
     Fighter statPage;
     bool magePage => statPage==Fighter.Mage;
     bool hunterPage => statPage==Fighter.Hunter;
+    bool warriorPage => statPage==Fighter.Warrior;
     Member Current => MemberOf(statPage);
     int selected;
     string savePath, saveError="";
@@ -218,8 +219,13 @@ public partial class Duel
         Panel(114,86,403,554);
         Panel(535,86,630,554);
         Corners();
-        Text(magePage?"ISOLDE":hunterPage?"SYLVAINE":!Ended?"ALDRIC":won?"ZAFER":"YENİLGİ",315,150,34,won?Gold:Paper);
-        if(hunterPage)
+        Text(magePage?"ISOLDE":hunterPage?"SYLVAINE":warriorPage?"KAELEN":!Ended?"ALDRIC":won?"ZAFER":"YENİLGİ",315,150,34,won?Gold:Paper);
+        if(warriorPage)
+        {
+            Text("Sürgün kılıcı",315,192,22,Crimson);
+            Text($"Karşı vuruş +%{WarriorKit.CounterPercent}   /   Rüzgâr Kesiği",315,224,16,Steel);
+        }
+        else if(hunterPage)
         {
             Text("Avcı mızrağı",315,192,22,Leaf);
             Text("Kusursuz atış ve kapan   /   İz",315,224,16,Steel);
@@ -236,6 +242,8 @@ public partial class Duel
             Text($"+1 {LootNames[(int)b.Drop]}  ({Rarities[(int)b.Drop]})",315,214,17,LootColors[(int)b.Drop]);
             if(b.Recruited) Text("Isolde ekibe katıldı",315,239,17,Violet);
             if(campaign.Joined==Fighter.Hunter) Text("Sylvaine ekibe katıldı",315,239,17,Leaf);
+            if(campaign.Joined==Fighter.Warrior) Text("Kaelen ekibe katıldı",315,239,17,Crimson);
+            if(b.Royal) Text(Campaign.Epilogue,315,239,15,Gold);
             if(b.Reward is Sword reward) Text("Yeni kılıç   "+Gear.Get(reward).Name,315,239,17,LootColors[(int)Gear.Get(reward).Rarity]);
         }
         else
@@ -269,13 +277,13 @@ public partial class Duel
             Text(draft.Stats[i].ToString(),1043,y+30,22,changed?Ice:Paper);
             Text("+",1101,y+30,25,draft.Points>0&&!capped?Gold:Steel);
         }
-        int hp=(magePage?72+4*(draft.Level-1):hunterPage?84+5*(draft.Level-1):100)+draft.Stats[1]*8;
+        int hp=(magePage?72+4*(draft.Level-1):hunterPage?84+5*(draft.Level-1):warriorPage?92+5*(draft.Level-1):100)+draft.Stats[1]*8;
         Text($"Can {hp}   Hasar +%{draft.Stats[0]*3+(statPage==Fighter.Knight?b.Hero.Weapon.Power:0)}   Koruma %{draft.Stats[2]*2}   Karşı +%{draft.Stats[3]*5}   Kritik %{draft.Stats[4]}   Hız {PartyFactory.KitOf(statPage).BaseSpeed+draft.Stats[5]}",846,518,14,Paper);
         DrawRect(Confirm,Dirty?new("724126"):new("262035"));
         DrawRect(Back,new Color("382b4c"));
         Text("ENTER   Onayla",704,578,21,Dirty?Gold:Steel);
         Text(Dirty?"ESC   Geri al":Ended?"R   Kasaba":"C   Geri dön",994,578,21,Paper);
         Text(Joined.Length>1?(Dirty?"ENTER   Kaydet    /    ESC   Geri al":"TAB   Karakter değiştir     /     Yön tuşları   Puan ver"):"Yön tuşlarıyla seç ve dağıt  /  Fareyle - veya +",846,621,16,Steel);
-        if(saveError=="") Text(Dirty?"Değişiklikleri onayla":noticeUntil>clock?"Kaydedildi":"KARA YEMİN    v0.7",640,690,18,Dirty?Gold:Ice);
+        if(saveError=="") Text(Dirty?"Değişiklikleri onayla":noticeUntil>clock?"Kaydedildi":"KARA YEMİN    v0.8",640,690,18,Dirty?Gold:Ice);
     }
 }

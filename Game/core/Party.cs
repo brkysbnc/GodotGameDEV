@@ -158,15 +158,46 @@ public sealed class HunterKit : MoveKit
 }
 
 /// <summary>
+/// Kaelen, Kral'ın sürgün edilmiş muhafız komutanı. Ekibin en hızlısı ve karşı vuruş ustası:
+/// parry sonrası karşı vuruşu %50 daha sert iner. Seri bitince öfke kazanır, Rüzgâr Kesiği bütün düşmanlara vurur.
+/// </summary>
+public sealed class WarriorKit : MoveKit
+{
+    public const int CounterPercent = 50, ChainRage = 20;
+    public override int BaseSpeed => 18;
+    public override int MaxHp(Ally self) => self.Hero.WarriorMax;
+    public override int Beats(Ally self) => 3;
+    public override float Pace(Ally self) => .45f;
+    public override float HeavyTiming => .8f;
+    public override int HeavyDamage(bool perfect, bool good) => perfect ? 42 : good ? 27 : 10;
+    public override int ChainBeat(Ally self, bool perfect) => perfect ? 15 : 10;
+    public override string ChainLabel(Ally self) => "ÜÇLÜ KESİK";
+    public override void OnChainComplete(Battle b, Ally self) => self.Rage = Math.Min(Battle.MaxRage, self.Rage + ChainRage);
+    public override int FuryDamage => 70;
+    public override string FuryLabel => "RÜZGÂR KESİĞİ";
+
+    /// <summary>Decorator: ortak zincire karşı vuruşta ek bir PercentBonus halkası eklenir.</summary>
+    public override int Outgoing(Ally self, int amount, bool counter, bool critical)
+    {
+        IDamage hit = new FlatBonus(new BaseDamage(amount), self.Stats.Level * Battle.MageLevelBonus);
+        hit = new PercentBonus(hit, counter ? Member.MasteryPercent * self.Stat(global::Stat.Mastery)
+            : Member.StrengthPercent * self.Stat(global::Stat.Strength));
+        if (counter) hit = new PercentBonus(hit, CounterPercent);
+        if (critical) hit = new CriticalHit(hit);
+        return hit.Roll().Resolve(MidpointRounding.ToEven);
+    }
+}
+
+/// <summary>
 /// FACTORY: Oyuncunun ilerlemesine göre savaşa girecek parti üyelerini kitleriyle birlikte üretir.
 /// Battle hangi karakterin hangi kitle geldiğini bilmez. Yeni üye eklemek sadece bu sınıfı değiştirir.
 /// </summary>
 public static class PartyFactory
 {
-    static readonly MoveKit Knight = new KnightKit(), Mage = new MageKit(), Hunter = new HunterKit();
+    static readonly MoveKit Knight = new KnightKit(), Mage = new MageKit(), Hunter = new HunterKit(), Warrior = new WarriorKit();
 
     /// <summary>Karakterin hamle setini döndürür (karakter ekranı hız ve can önizlemesi için).</summary>
-    public static MoveKit KitOf(Fighter id) => id switch { Fighter.Mage => Mage, Fighter.Hunter => Hunter, _ => Knight };
+    public static MoveKit KitOf(Fighter id) => id switch { Fighter.Mage => Mage, Fighter.Hunter => Hunter, Fighter.Warrior => Warrior, _ => Knight };
 
     /// <summary>Parti üyelerini sıra slotu düzeninde (0 şövalye, sonra katılanlar) ve tam canla üretir.</summary>
     public static Ally[] Create(Progress hero)
@@ -174,6 +205,7 @@ public static class PartyFactory
         var party = new List<Ally> { new(Fighter.Knight, hero, hero, Knight) };
         if (hero.MageJoined) party.Add(new(Fighter.Mage, hero, hero.Mage, Mage));
         if (hero.HunterJoined) party.Add(new(Fighter.Hunter, hero, hero.Hunter, Hunter));
+        if (hero.WarriorJoined) party.Add(new(Fighter.Warrior, hero, hero.Warrior, Warrior));
         foreach (var ally in party) ally.Hp = ally.MaxHp;
         return party.ToArray();
     }

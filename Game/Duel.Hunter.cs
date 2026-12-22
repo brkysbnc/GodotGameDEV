@@ -19,60 +19,81 @@ public partial class Duel
             huntress[i]=GD.Load<Texture2D>("res://art/hunter/"+HunterSheets[i]+".png");
     }
 
-    /// <summary>Savaşta öne çıkan üye şövalye değilse true (Isolde veya Sylvaine oynuyor ya da savunuyor).</summary>
+    /// <summary>Savaşta öne çıkan üye şövalye değilse true (Isolde, Sylvaine veya Kaelen oynuyor ya da savunuyor).</summary>
     bool SupportFront => b.Current.Id!=Fighter.Knight;
 
     /// <summary>Karakterin kalıcı statları (karakter ekranı için).</summary>
-    Member MemberOf(Fighter who) => who switch { Fighter.Mage=>b.Hero.Mage, Fighter.Hunter=>b.Hero.Hunter, _=>b.Hero };
-    static string NameOf(Fighter who) => who switch { Fighter.Mage=>"ISOLDE", Fighter.Hunter=>"SYLVAINE", _=>"ALDRIC" };
-    static Color ColorOf(Fighter who) => who switch { Fighter.Mage=>Violet, Fighter.Hunter=>Leaf, _=>Gold };
-    /// <summary>Kayıtta ekibe katılmış üyeler, parti sırasıyla.</summary>
-    Fighter[] Joined => b.Hero.HunterJoined && b.Hero.MageJoined ? [Fighter.Knight,Fighter.Mage,Fighter.Hunter]
-        : b.Hero.MageJoined ? [Fighter.Knight,Fighter.Mage] : b.Hero.HunterJoined ? [Fighter.Knight,Fighter.Hunter] : [Fighter.Knight];
+    Member MemberOf(Fighter who) => who switch { Fighter.Mage=>b.Hero.Mage, Fighter.Hunter=>b.Hero.Hunter, Fighter.Warrior=>b.Hero.Warrior, _=>b.Hero };
+    static string NameOf(Fighter who) => who switch { Fighter.Mage=>"ISOLDE", Fighter.Hunter=>"SYLVAINE", Fighter.Warrior=>"KAELEN", Fighter.Enemy=>"KRAL", _=>"ALDRIC" };
+    static Color ColorOf(Fighter who) => who switch { Fighter.Mage=>Violet, Fighter.Hunter=>Leaf, Fighter.Warrior=>Crimson, Fighter.Enemy=>Gold, _=>Gold };
+    /// <summary>Kayıtta ekibe katılmış üyeler, parti sırasıyla (PartyFactory ile aynı sıra).</summary>
+    Fighter[] Joined
+    {
+        get
+        {
+            var list=new System.Collections.Generic.List<Fighter> { Fighter.Knight };
+            if(b.Hero.MageJoined) list.Add(Fighter.Mage);
+            if(b.Hero.HunterJoined) list.Add(Fighter.Hunter);
+            if(b.Hero.WarriorJoined) list.Add(Fighter.Warrior);
+            return list.ToArray();
+        }
+    }
 
     /// <summary>Üyenin arenadaki sprite'ı. Hasar ve şifa yazıları bunun üstünde çıkar.</summary>
-    Sprite3D SpriteOf(Fighter who) => who switch { Fighter.Mage=>yard.Mage, Fighter.Hunter=>yard.Hunter, _=>yard.Hero };
+    Sprite3D SpriteOf(Fighter who) => who switch { Fighter.Mage=>yard.Mage, Fighter.Hunter=>yard.Hunter, Fighter.Warrior=>yard.Warrior, _=>yard.Hero };
+
+    /// <summary>Sylvaine Avcı Kapanı'nda ağda esir mi?</summary>
+    bool HunterCaptive => b.Location==Encounter.Snare && !b.Hero.HunterJoined;
 
     /// <summary>Sylvaine'in konumunu ve animasyonunu seçer. Avcı Kapanı'nda esirken ağda bekler.</summary>
-    void HunterPose(float lead)
+    void HunterPose(float lead) => CompanionPose(Fighter.Hunter,yard.Hunter,huntress,HunterFrame,lead,
+        new(-5.55f,0,1.0f),HunterCaptive,new Color(1.1f,1.5f,1.2f),new Color(1.45f,1.45f,1.4f));
+
+    /// <summary>
+    /// Sonradan katılan bir üyenin (Sylvaine, Kaelen) konumunu ve animasyon karesini seçer.
+    /// Sayfa sırası iki pakette de aynıdır: bekle, koş, ağır, seri, öfke, darbe, ölüm.
+    /// rest: üyenin geride beklediği yer. lead 1 olunca öne (-2.77, .43) çıkar. Esirken ağın içinde durur.
+    /// </summary>
+    void CompanionPose(Fighter who,Sprite3D sprite,Texture2D[] sheets,int size,float lead,Vector3 rest,bool captive,Color captiveTint,Color tint)
     {
-        bool captive=b.Location==Encounter.Snare && !b.Hero.HunterJoined;
-        var ally=b.Member(Fighter.Hunter);
-        var sprite=yard.Hunter;
+        var ally=b.Member(who);
         sprite.Visible=captive || ally!=null;
         if(!sprite.Visible) return;
         var sheet=HunterSheet.Idle;
-        int frame=(int)(clock*9)%8;
+        int frames=sheets[0].GetWidth()/size;
+        int frame=(int)(clock*9)%frames;
         float t=b.Time;
-        bool acting=b.Turn==Fighter.Hunter, defending=b.Turn==Fighter.Enemy && b.Defender==Fighter.Hunter;
-        float x=Mathf.Lerp(-5.55f,-2.77f,lead);
-        float z=Mathf.Lerp(1.0f,.43f,lead);
-        if(lead is >0 and <1) { sheet=HunterSheet.Run; frame=(int)(lead*7); }
+        bool acting=b.Turn==who, defending=b.Turn==Fighter.Enemy && b.Defender==who;
+        float x=Mathf.Lerp(rest.X,-2.77f,lead);
+        float z=Mathf.Lerp(rest.Z,.43f,lead);
+        int Count(HunterSheet s) => sheets[(int)s].GetWidth()/size;
+        if(lead is >0 and <1) { sheet=HunterSheet.Run; frame=(int)(lead*(Count(sheet)-1)); }
         if(!captive && ally.Hp==0)
         {
             sheet=HunterSheet.Death;
-            frame=defending && b.Phase==Phase.Recover?Math.Min(7,(int)(t*12)):7;
+            int last=Count(sheet)-1;
+            frame=defending && b.Phase==Phase.Recover?Math.Min(last,(int)(t*12)):last;
         }
         else if(defending && b.Phase==Phase.Recover && b.Move==Move.Miss && t<.3f)
         {
             sheet=HunterSheet.Hit;
-            frame=Math.Min(2,(int)(t*10));
+            frame=Math.Min(Count(sheet)-1,(int)(t*10));
         }
         else if(defending && b.Attempt==Move.Dodge && b.AttemptAge<.54f)
         {
             sheet=HunterSheet.Run;
-            frame=(int)(b.AttemptAge*16)%8;
+            frame=(int)(b.AttemptAge*16)%Count(sheet);
             x-=1.1f*MathF.Sin(b.AttemptAge*Mathf.Pi/.54f);
         }
         else if(acting && b.Phase==Phase.Strike)
         {
             x+=3.55f*(Slide(t/.32f)-Slide((t-.86f)/.44f));
-            if(t<.29f || t>.93f) { sheet=HunterSheet.Run; frame=(int)(t*24)%8; }
+            if(t<.29f || t>.93f) { sheet=HunterSheet.Run; frame=(int)(t*24)%Count(sheet); }
             else
             {
                 sheet=b.Move switch { Move.Heavy=>HunterSheet.Heavy, Move.Chain=>HunterSheet.Chain, _=>HunterSheet.Fury };
-                int frames=huntress[(int)sheet].GetWidth()/HunterFrame;
-                frame=Math.Clamp((int)((t-.26f)*(frames+1)*1.6f),0,frames-1);
+                int count=Count(sheet);
+                frame=Math.Clamp((int)((t-.26f)*(count+1)*1.6f),0,count-1);
             }
         }
         else if(acting && b.Phase==Phase.Charge)
@@ -80,11 +101,10 @@ public partial class Duel
             sheet=HunterSheet.Heavy;
             frame=Math.Min(2,(int)(t*3));
         }
-        yard.Net.Visible=captive;
         sprite.Position=captive?Graveyard.CaptiveSpot:new Vector3(x,0,z)+(acting?Reach():Vector3.Zero);
-        sprite.Texture=huntress[(int)sheet];
-        sprite.RegionRect=new(frame*HunterFrame,0,HunterFrame,HunterFrame);
-        sprite.Modulate=captive?new Color(1.1f,1.5f,1.2f):new Color(1.45f,1.45f,1.4f);
+        sprite.Texture=sheets[(int)sheet];
+        sprite.RegionRect=new(frame*size,0,size,size);
+        sprite.Modulate=captive?captiveTint:tint;
     }
 
     /// <summary>Hamle çubuğundaki Sylvaine ikonlarını çizer (ağır, seri, öfke için farklı kareler).</summary>

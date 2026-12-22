@@ -143,7 +143,8 @@ public partial class Duel
                 if(chapter==Chapter.AshPass && cursor==0 && b.Hero.MageJoined && new Rect2(304,395,322,45).HasPoint(p)) formation=(formation+1)%3;
                 else if(p.Y>=493) Activate();
                 else if(p.X<316) Go(Page.Town);
-                else cursor=p.X<607?0:p.X<879?1:2;
+                else if(chapter==Chapter.AshPass) cursor=p.X<607?0:p.X<879?1:2;
+                else cursor=Array.IndexOf(MapRegions,MapRegions.MinBy(r=>new Vector2(r.X,r.Y).DistanceSquaredTo(p)));
             }
             else if(page==Page.Gear && b.Hero.MageJoined && p.Y<170) SwitchGearCharacter();
             else if(p.X>=155 && p.X<588 && p.Y>=188 && p.Y<188+ListLength*78)
@@ -224,11 +225,15 @@ public partial class Duel
                 DrawRect(new Rect2(0,715-i*5,1280,5),new Color(Ink,1-i*.025f));
             }
             Text("KÜL GEÇİDİ",640,54,34,Gold);
-            Text("KARA YEMİN    v0.7",640,83,16,Paper);
+            Text("KARA YEMİN    v0.8",640,83,16,Paper);
             Text($"SV. {b.Hero.Level}    {b.Hero.Weapon.Name}",174,53,21,Paper);
             Text($"{b.Hero.Gold} ALTIN",1130,53,21,Gold);
-            Text(b.Hero.HunterJoined?"Ekip   3 / 4   ·   Isolde, Sylvaine":b.Hero.MageJoined?(b.Hero.Cleared.Contains(Encounter.Trail)?"Ekip   2 / 4   ·   Isolde":"Yeni bölüm   Sisli Orman"):b.Hero.TowerOpen?"Yeni görev   Büyücü Kulesi":"Görev   Kemik Bekçisi",
-                1050,87,17,b.Hero.HunterJoined?Leaf:b.Hero.MageJoined?Violet:Ice);
+            var (goal,tone)=campaign.Finale?("Kral yenildi   ·   Kara Yemin bozuldu",Gold)
+                :b.Hero.WarriorJoined?("Ekip   4 / 4   ·   Yeni görev   Taht Salonu",Crimson)
+                :b.Hero.HunterJoined?(b.Hero.Cleared.Contains(Encounter.Cells)?"Ekip   3 / 4   ·   Isolde, Sylvaine":"Yeni bölüm   Kral'ın Yolu",Leaf)
+                :b.Hero.MageJoined?(b.Hero.Cleared.Contains(Encounter.Trail)?"Ekip   2 / 4   ·   Isolde":"Yeni bölüm   Sisli Orman",Violet)
+                :b.Hero.TowerOpen?("Yeni görev   Büyücü Kulesi",Ice):("Görev   Kemik Bekçisi",Ice);
+            Text(goal,1050,87,17,tone);
             foreach(int side in new[]{-1,1})
             {
                 var p=town.Camera.UnprojectPosition(new(side*4,2.9f,-1.45f));
@@ -242,7 +247,7 @@ public partial class Duel
                 float t=(clock*(.62f+i%4*.2f)+i*.37f)%1;
                 DrawRect(new Rect2(flame+new Vector2(MathF.Sin(i*3+clock)*t*39,-t*77),new(4,4)),new Color(Gold,1-t));
             }
-            int available=b.Hero.Points+(b.Hero.Mage?.Points??0);
+            int available=b.Hero.Points+(b.Hero.Mage?.Points??0)+(b.Hero.Hunter?.Points??0)+(b.Hero.Warrior?.Points??0);
             string[] labels={"B   Demirci","I   Ekipman","C   Karakter"+(available>0?" +"+available:""),"M   Harita"};
             for(int i=0;i<4;i++) Banner(labels[i],235+i*270,635,244,i==3);
             Text($"A / D   Yürü        E   Etkileşim        {SoundHint}        ESC   Menü",640,692,18,Paper);
@@ -389,7 +394,12 @@ public partial class Duel
         for(int i=0;i<17;i++) Stamp(i%2==0?"mount4":"mount1",295+i*48,164+MathF.Sin(i*.65f)*36,93+i%4*15,.56f);
         for(int i=0;i<43;i++) Stamp(i%3==1?"tree4 solid":"pine1 solid",107+i*25,452+MathF.Sin(i*.47f)*24,45+i%5*6,.73f);
         if(campaign.Unlocked(Chapter.Mistwood))
-            Banner("TAB   "+(chapter==Chapter.AshPass?"Sisli Orman":"Kül Geçidi"),1080,84,250,false);
+        {
+            var next=chapter;
+            do next=(Chapter)(((int)next+1)%Enum.GetValues<Chapter>().Length);
+            while(!campaign.Unlocked(next));
+            Banner("TAB   "+ChapterName(next),1080,84,250,false);
+        }
         if(chapter!=Chapter.AshPass)
         {
             DrawForestMap();

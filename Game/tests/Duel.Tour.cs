@@ -6,7 +6,7 @@ public partial class Duel
 {
     bool tour;
     int step;
-    const int FacingStep=49;
+    const int FacingStep=60;
 
     /// <summary>Savaşı kusursuz zamanlamayla kendi kendine oynar: öfke dolunca öfke saldırısı, yoksa ağır vuruş, düşmana parry. Savaş bittiyse true döner.</summary>
     bool AutoFight()
@@ -342,6 +342,91 @@ public partial class Duel
             case 48:
                 Snap("hunter-stats");
                 GD.Print("Snare rescue, Sylvaine joins, three-member battle and stats passed");
+                KeyTap(Key.R);
+                break;
+            case 49:
+                Go(Page.Town);
+                KeyTap(Key.M);
+                KeyTap(Key.Tab);
+                if(chapter!=Chapter.Palace || MapRegions[0].Encounter!=Encounter.Cells) throw new InvalidOperationException("Palace map failed");
+                KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                if(page!=Page.Map) throw new InvalidOperationException("Locked road opened");
+                KeyTap(Key.Left);
+                KeyTap(Key.Left);
+                break;
+            case 50:
+                Snap("palace-map");
+                KeyTap(Key.Enter);
+                if(page!=Page.Story || gateLines!=Campaign.PalaceIntro) throw new InvalidOperationException("Palace intro failed");
+                break;
+            case 51:
+                Snap("palace-story");
+                KeyTap(Key.Enter);
+                if(b.Location!=Encounter.Cells || b.Party.Length!=3) throw new InvalidOperationException("Cells failed");
+                break;
+            case 52:
+                if(b.Round==1 && b.Phase==Phase.Choose && b.Time>.2f && b.Time<.25f) Snap("cells-fight");
+                if(!AutoFight()) return;
+                if(!b.Won || !b.Hero.Cleared.Contains(Encounter.Cells)) throw new InvalidOperationException("Cells victory failed");
+                KeyTap(Key.R);
+                KeyTap(Key.M);
+                KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                if(page!=Page.Story || gateLines!=Campaign.KeepGate) throw new InvalidOperationException("Keep story failed");
+                break;
+            case 53:
+                Snap("keep-story");
+                KeyTap(Key.Enter);
+                if(b.Location!=Encounter.Keep || !yard.Warrior.Visible || !yard.Net.Visible || b.Party.Length!=3) throw new InvalidOperationException("Captive Kaelen failed");
+                break;
+            case 54:
+                if(b.Round==1 && b.Phase==Phase.Choose && b.Time>.2f && b.Time<.25f) Snap("keep-fight");
+                if(!AutoFight()) return;
+                if(!b.Won || campaign.Joined!=Fighter.Warrior || !b.Hero.WarriorJoined) throw new InvalidOperationException("Kaelen rescue failed");
+                break;
+            case 55:
+                Snap("kaelen-joined");
+                KeyTap(Key.R);
+                KeyTap(Key.M);
+                KeyTap(Key.Right);
+                KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                if(b.Location!=Encounter.Gate || b.Party.Length!=4 || b.Turn!=Fighter.Warrior) throw new InvalidOperationException("Four-member party failed");
+                break;
+            case 56:
+                if(b.Turn==Fighter.Warrior && b.Phase==Phase.Choose && b.Time>.2f && b.Time<.25f) Snap("warrior-turn");
+                if(b.Turn==Fighter.Warrior && b.Phase==Phase.Strike && b.Time is >.55f and <.6f) Snap("warrior-strike");
+                if(b.Turn==Fighter.Enemy && b.Defender==Fighter.Warrior && b.Phase==Phase.Enemy && b.Time>.4f && b.Time<.45f) Snap("warrior-defend");
+                if(!AutoFight()) return;
+                if(!b.Won) throw new InvalidOperationException("Palace gate failed");
+                KeyTap(Key.Tab);
+                KeyTap(Key.Tab);
+                KeyTap(Key.Tab);
+                if(statPage!=Fighter.Warrior) throw new InvalidOperationException("Warrior stats page failed");
+                break;
+            case 57:
+                Snap("warrior-stats");
+                KeyTap(Key.R);
+                KeyTap(Key.M);
+                for(int i=0;i<3;i++) KeyTap(Key.Right);
+                KeyTap(Key.Enter);
+                if(page!=Page.Story || gateLines!=Campaign.ThroneGate) throw new InvalidOperationException("Throne story failed");
+                break;
+            case 58:
+                Snap("throne-story");
+                KeyTap(Key.Enter);
+                if(!b.Royal || b.Foes[0].Look!=Creature.King) throw new InvalidOperationException("Throne failed");
+                break;
+            case 59:
+                if(b.Turn==Fighter.Enemy && b.TargetIndex==0 && b.Phase==Phase.Enemy && b.Time>.5f && b.Time<.55f) Snap(KingPlan.Enraged(b.Foes[0])?"king-verdict":"king-attack");
+                if(b.Round==1 && b.Phase==Phase.Choose && b.Time>.2f && b.Time<.25f) Snap("throne-fight");
+                if(!AutoFight()) return;
+                if(!b.Won || !campaign.Finale) throw new InvalidOperationException("King fight failed");
+                Snap("finale");
+                GD.Print("Palace fork, Kaelen joins, four-member battle and the king passed");
                 KeyTap(Key.R);
                 break;
             default:
