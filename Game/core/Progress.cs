@@ -64,6 +64,15 @@ public sealed record Progress : Member
         Hunter ??=new Member {Level=Level};
     }
     [JsonIgnore] public int HunterMax => Hunter==null?0:84+5*(Hunter.Level-1)+8*Hunter.Stats[1];
+    public Member Warrior {get;set;}
+    public bool WarriorJoined {get;set;}
+    /// <summary>Kaelen'i ekibe katar. İlk katıldığında şövalyenin seviyesinden başlar.</summary>
+    public void RecruitWarrior()
+    {
+        WarriorJoined=true;
+        Warrior ??=new Member {Level=Level};
+    }
+    [JsonIgnore] public int WarriorMax => Warrior==null?0:92+5*(Warrior.Level-1)+8*Warrior.Stats[1];
     [JsonIgnore] public StaffGear StaffGear => StaffGear.Of(VenomStaff);
     [JsonIgnore] public string Staff => StaffGear.Name;
     [JsonRequired] public int[] Loot {get;set;} = new int[4];
@@ -137,6 +146,7 @@ public sealed record Progress : Member
         GainXp();
         Mage?.GainXp();
         Hunter?.GainXp();
+        Warrior?.GainXp();
         Gold+=gold;
         int roll=Random.Shared.Next(100);
         var item=roll<5 ? Rarity.Legendary : roll<20 ? Rarity.Epic : roll<50 ? Rarity.Rare : Rarity.Common;
@@ -157,10 +167,12 @@ public static class SaveGame
         if(p?.Stats?.Length==5) p.Stats=p.Stats.Append(0).ToArray();
         if(p?.MageJoined==true) p.Recruit();
         if(p?.HunterJoined==true) p.RecruitHunter();
+        if(p?.WarriorJoined==true) p.RecruitWarrior();
         static bool Invalid(Member m) => m.Level is <1 or >100000 || m.Xp<0 || m.Xp>=m.NextXp ||
             m.Stats?.Length!=6 || m.Stats.Where((n,i)=>n<0 || n>Math.Min(Member.Cap((Stat)i),300000)).Any() || m.Points<0;
         if(p==null || Invalid(p) || p.Gold<0 || p.Mage!=null && (!p.MageJoined || Invalid(p.Mage)) ||
            p.Hunter!=null && (!p.HunterJoined || Invalid(p.Hunter)) ||
+           p.Warrior!=null && (!p.WarriorJoined || Invalid(p.Warrior)) ||
            p.Owned==null || !p.Owned.Contains(Sword.Oath) || !p.Owned.Contains(p.Equipped) ||
            p.Owned.Any(id=>!Enum.IsDefined(id)) || p.Owned.Distinct().Count()!=p.Owned.Length ||
            p.Loot?.Length!=4 || p.Loot.Any(n=>n<0) ||

@@ -37,7 +37,7 @@ Savaş bir sonlu durum makinesidir: Seçim → Şarj / Seri → Vuruş → Düş
 
 ## 4. Sıra tabanlı savaş ve inisiyatif
 
-Her turda hayattaki bütün karakterler (Aldric, Isolde, Sylvaine, düşmanlar) hız statına göre sıralanır (`Battle.BuildOrder`). Sırası gelen oynar, ölen sıradan çıkar, sıra bitince yeni tur başlar. Sıradaki birimler numaralı "slot"larla tutulur: önce `Battle.Party` dizisindeki üyeler (0 şövalye, sonra katılanlar), ardından düşmanlar. `IsAlly(slot)` ve `FoeIndex(slot)` bu dönüşümü tek yerde yapar. Düşman, hayattaki üyeler arasında turlara göre sırayla hedef seçer.
+Her turda hayattaki bütün karakterler (Aldric, Isolde, Sylvaine, Kaelen, düşmanlar) hız statına göre sıralanır (`Battle.BuildOrder`). Sırası gelen oynar, ölen sıradan çıkar, sıra bitince yeni tur başlar. Sıradaki birimler numaralı "slot"larla tutulur: önce `Battle.Party` dizisindeki üyeler (0 şövalye, sonra katılanlar), ardından düşmanlar. `IsAlly(slot)` ve `FoeIndex(slot)` bu dönüşümü tek yerde yapar. Düşman, hayattaki üyeler arasında turlara göre sırayla hedef seçer.
 
 ## 5. Veri güdümlü tasarım (Data-Driven)
 
@@ -47,7 +47,9 @@ Dengeyi kodun içine gömmek yerine tablolar kullanılır:
 - `AttackPatterns` tabloları: düşmanların vuruş serileri (`Swing` kayıtları: kalkış, bekleme, hasar, aldatma).
 - `EncounterFactory`: hangi karşılaşmada hangi düşmanların hangi statlarla geldiği.
 - `Campaign.Regions`: haritadaki bölgeler. Hangi bölümde oldukları, haritadaki yerleri, hangi bölgeden sonra açıldıkları ve açıklamaları. Harita sayfası bu tablodan çizilir.
-- `Campaign.MistwoodIntro`, `Campaign.SnareGate`: bölge öncesi hikâye satırları.
+- `Campaign.MistwoodIntro`, `Campaign.SnareGate`, `Campaign.PalaceIntro`, `Campaign.KeepGate`, `Campaign.ThroneGate`: bölge öncesi hikâye satırları.
+
+**Yol ayrımı (Bölüm 3):** Kral'ın Yolu haritasında iki yol vardır. Dallanma ayrı bir mekanizma değildir, tablodaki `From` ve `Requires` sütunlarıyla kurulur. Yan yol (Zindan Yolu → Kara Zindan) baştan açıktır. Ana yolun ilk bölgesi Saray Kapısı, `Requires = Keep` olduğu için Kaelen kurtarılana kadar kilitli görünür. Böylece Kral'ın karşısına her zaman dört kişi çıkılır.
 
 Yeni bir bölge veya bölüm eklemek büyük ölçüde bu tablolara satır eklemektir.
 
@@ -55,11 +57,11 @@ Denge ayarı yapmak için çoğu zaman sadece bu tabloları değiştirmek yeterl
 
 ## 6. Kayıt sistemi (Persistence)
 
-`Progress` (Aldric), `Member` (Isolde ve Sylvaine) kayıtları ve yenilen bölgeler (`Cleared`) `SaveGame` ile JSON olarak `user://progress.json` dosyasına yazılır. Yazma önce geçici dosyaya yapılır, sonra asıl dosyanın yerine taşınır. Böylece oyun yazarken kapanırsa kayıt bozulmaz. Yüklerken bütün değerler doğrulanır, eski sürüm kayıtları yeni biçime taşınır (ör. 5 stattan 6 stata geçiş).
+`Progress` (Aldric), `Member` (Isolde, Sylvaine ve Kaelen) kayıtları ve yenilen bölgeler (`Cleared`) `SaveGame` ile JSON olarak `user://progress.json` dosyasına yazılır. Yazma önce geçici dosyaya yapılır, sonra asıl dosyanın yerine taşınır. Böylece oyun yazarken kapanırsa kayıt bozulmaz. Yüklerken bütün değerler doğrulanır, eski sürüm kayıtları yeni biçime taşınır (ör. 5 stattan 6 stata geçiş).
 
 ## 7. Ekip çalışması için modüler dosyalar
 
-`Duel` büyük bir sunum sınıfı olduğu için C# `partial class` ile konularına göre dosyalara bölündü: `Duel.Town.cs` (kasaba, demirci, harita ve sayfa geçişleri), `Duel.Tower.cs` (Isolde, Mühürdar ve büyü efektleri), `Duel.Progress.cs` (karakter ekranı ve kayıt), `Duel.Tactics.cs` (düşman yerleşimi, hedef ve sıra göstergesi), `Duel.Timing.cs` (zamanlama göstergeleri), `Duel.Hunter.cs` (Sylvaine ve üç kişilik parti), `Duel.Forest.cs` (Sisli Orman haritası, yaratık görselleri ve hikâye ekranları). `Battle` da aynı şekilde `Battle.cs`, `Battle.States.cs` ve `Battle.Tactics.cs` olarak bölündü. İki kişi aynı anda farklı dosyalarda çalışabildiği için Git çakışmaları azalır.
+`Duel` büyük bir sunum sınıfı olduğu için C# `partial class` ile konularına göre dosyalara bölündü: `Duel.Town.cs` (kasaba, demirci, harita ve sayfa geçişleri), `Duel.Tower.cs` (Isolde, Mühürdar ve büyü efektleri), `Duel.Progress.cs` (karakter ekranı ve kayıt), `Duel.Tactics.cs` (düşman yerleşimi, hedef ve sıra göstergesi), `Duel.Timing.cs` (zamanlama göstergeleri), `Duel.Hunter.cs` (Sylvaine ve üç kişilik parti), `Duel.Forest.cs` (bölüm haritaları, yaratık ve Kral görselleri, hikâye ekranları), `Duel.Warrior.cs` (Kaelen ve dört kişilik parti). `Battle` da aynı şekilde `Battle.cs`, `Battle.States.cs` ve `Battle.Tactics.cs` olarak bölündü. İki kişi aynı anda farklı dosyalarda çalışabildiği için Git çakışmaları azalır.
 
 ## 8. Kullanılan prensipler
 

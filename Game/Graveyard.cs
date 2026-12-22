@@ -14,6 +14,7 @@ public partial class Graveyard : Node3D
     readonly Node3D cemetery=new(), vault=new(), tower=new(), forest=new();
     public readonly Sprite3D Mage=Fighter(.0405f,false);
     public readonly Sprite3D Hunter=Fighter(.072f,false);
+    public readonly Sprite3D Warrior=Fighter(.052f,false);
     /// <summary>Avcı Kapanı'nda Sylvaine'i tutan ağ. Sadece kurtarma savaşında görünür.</summary>
     public readonly Node3D Net=new() { Visible=false };
     public static readonly Vector3 CaptiveSpot=new(-.55f,.18f,-1.7f);
@@ -79,6 +80,9 @@ public partial class Graveyard : Node3D
         Hunter.Offset=new(-2,22);
         Hunter.Visible=false;
         AddChild(Hunter);
+        Warrior.Offset=new(0,20);
+        Warrior.Visible=false;
+        AddChild(Warrior);
         Hero.Texture=GD.Load<Texture2D>("res://art/Knight.png");
         Hero.MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = @"
 shader_type spatial;
@@ -98,7 +102,7 @@ void fragment() {
 }" } };
         Armor=(ShaderMaterial)Hero.MaterialOverride;
         Armor.SetShaderParameter("sheet", Hero.Texture);
-        foreach(var fighter in new[]{Hero,Foe,Rivals[1],Rivals[2],Mage,Hunter})
+        foreach(var fighter in new[]{Hero,Foe,Rivals[1],Rivals[2],Mage,Hunter,Warrior})
             fighter.AddChild(new MeshInstance3D { Position=new(0,.008f,0), Scale=new(1,1,.51f),
                 Mesh=new CylinderMesh {TopRadius=.89f,BottomRadius=.89f,Height=.009f},
                 MaterialOverride=new StandardMaterial3D { AlbedoColor=new("080912"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded } });
@@ -106,8 +110,9 @@ void fragment() {
     /// <summary>Karşılaşmaya göre doğru odayı (mezarlık, mahzen, kule) gösterir.</summary>
     public void SetRoom(Encounter location)
     {
-        cemetery.Visible=location is Encounter.Cemetery or Encounter.Patrol or Encounter.Raid;
-        vault.Visible=location==Encounter.Vault;
+        cemetery.Visible=location is Encounter.Cemetery or Encounter.Patrol or Encounter.Raid or Encounter.Gate;
+        // Zindan ve taht salonu da mahzen odasını kullanır (taş duvar ve sütunlar).
+        vault.Visible=location is Encounter.Vault or Encounter.Cells or Encounter.Keep or Encounter.Throne;
         tower.Visible=location==Encounter.Tower;
         forest.Visible=location is Encounter.Trail or Encounter.Grove or Encounter.Snare;
         if(tower.Visible && tower.GetChildCount()==0) BuildTower();

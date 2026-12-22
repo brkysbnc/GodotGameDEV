@@ -167,6 +167,73 @@ public static class BattleChecks
         finally { File.Delete(path); }
     }
 
+    /// <summary>Dört kişilik parti: Kaelen'in sırası, karşı vuruş bonusu (Decorator halkası), seri öfkesi ve kaydı.</summary>
+    static void Warrior()
+    {
+        var team=new Progress { MageJoined=true };
+        team.RecruitHunter();
+        team.RecruitWarrior();
+        var duel=new Battle(team,Encounter.Patrol);
+        Check(duel.Party.Length==4 && duel.Turn==Fighter.Warrior && duel.Order[0]==3,"Kaelen is the fastest");
+        var kaelen=duel.Member(Fighter.Warrior);
+        Check(kaelen.MaxHp==92 && kaelen.Hp==92,"Kaelen's health");
+        Check(kaelen.Kit.Outgoing(kaelen,18,false,false)==20 && kaelen.Kit.Outgoing(kaelen,18,true,false)==30,"Counter adds half");
+        Attack(duel,true);
+        Check(kaelen.Rage==16+WarriorKit.ChainRage && duel.Turn!=Fighter.Warrior,"Chain feeds Kaelen's rage");
+        string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+        try
+        {
+            File.WriteAllText(path,"""{"Level":4,"Xp":5,"Gold":1,"Stats":[0,0,0,0,0,0],"Loot":[0,0,0,0],"WarriorJoined":true}""");
+            var saved=SaveGame.Load(path);
+            Check(saved.Warrior.Level==4 && new Battle(saved).Member(Fighter.Warrior)!=null,"Kaelen saved at the knight's level");
+            File.WriteAllText(path,"""{"Level":4,"Xp":5,"Gold":1,"Stats":[0,0,0,0,0,0],"Loot":[0,0,0,0],"Warrior":{"Level":2,"Xp":0,"Stats":[0,0,0,0,0,0]}}""");
+            try { SaveGame.Load(path); throw new Exception("Unjoined warrior accepted"); }
+            catch(InvalidDataException) {}
+        }
+        finally { File.Delete(path); }
+    }
+
+    /// <summary>Kral'ın Yolu: yol ayrımı (önce yan yol, Kaelen katılınca ana yol), Kral'ın defteri ve hikâyenin sonu.</summary>
+    static void Palace()
+    {
+        var hero=new Progress();
+        hero.Recruit();
+        var campaign=new Campaign(hero);
+        Region Of(Encounter e) => Array.Find(Campaign.Regions,r=>r.Encounter==e);
+        Check(!campaign.Unlocked(Chapter.Palace),"Palace road needs Sylvaine");
+        hero.RecruitHunter();
+        Check(Campaign.Of(Chapter.Palace).Length==4,"Four palace regions");
+        Check(campaign.IsOpen(Of(Encounter.Cells)) && !campaign.IsOpen(Of(Encounter.Keep)) && !campaign.IsOpen(Of(Encounter.Gate)),"Only the side road is open");
+        foreach(var where in new[]{Encounter.Cells,Encounter.Keep})
+        {
+            var fight=new Battle(hero,where);
+            Check(fight.Party.Length==3,"Three members before Kaelen");
+            campaign.Track(fight);
+            Sweep(fight);
+            Check(fight.Won,where+" won");
+        }
+        Check(hero.WarriorJoined && campaign.Joined==Fighter.Warrior && campaign.IsOpen(Of(Encounter.Gate)) && !campaign.IsOpen(Of(Encounter.Throne)),"Kaelen opens the main road");
+        var gate=new Battle(hero,Encounter.Gate);
+        Check(gate.Party.Length==4,"Four members at the gate");
+        campaign.Track(gate);
+        Sweep(gate);
+        Check(campaign.IsOpen(Of(Encounter.Throne)) && !campaign.Finale,"Gate opens the throne room");
+        var throne=new Battle(hero,Encounter.Throne);
+        var king=throne.Foes[0];
+        Check(throne.Royal && king.Plan is KingPlan && king.Look==Creature.King,"The king waits");
+        var plan=(KingPlan)king.Plan;
+        Check(plan.Support(new AttackContext(1,0,0,king,throne.Foes)).Amount==0,"No ledger at full health");
+        king.Hp=king.MaxHp/2;
+        var (target,amount)=plan.Support(new AttackContext(2,0,0,king,throne.Foes));
+        Check(target==king && amount==KingPlan.Ledger && king.Rallied,"The king reads the ledger once");
+        king.Hp=king.MaxHp/4;
+        Check(plan.Support(new AttackContext(3,0,0,king,throne.Foes)).Amount==0,"Ledger is read only once");
+        Check(plan.Next(new AttackContext(3,0,0,king,throne.Foes))==AttackPatterns.Verdict[2],"Verdict series below half");
+        campaign.Track(throne);
+        Sweep(throne);
+        Check(throne.Won && campaign.Finale && throne.Reward==null,"Finale");
+    }
+
     /// <summary>Bütün testleri çalıştırır.</summary>
     public static void Run()
     {
@@ -174,6 +241,8 @@ public static class BattleChecks
         Tactics();
         Hunter();
         Mistwood();
+        Warrior();
+        Palace();
         var b = new Battle();
         int events=0;
         b.Hit += _ => events++;

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>Düşmanın türü. Sadece hangi görselin kullanılacağını söyler, kuralları etkilemez.</summary>
-public enum Creature { Undead, Goblin, Mushroom, Eye }
+public enum Creature { Undead, Goblin, Mushroom, Eye, King }
 
 /// <summary>
 /// Bir düşman: can, hız, duruş ve durum etkileri (yanma, kanama, zehir, donma, sersemleme).
@@ -18,6 +18,8 @@ public sealed class Opponent(string name,int hp,int speed,int guard,IAttackPlan 
     public bool Caster => Plan is CasterPlan;
     public int Hp=hp, Posture=guard, Burn, Bleed, Poison, Marked, LastDamage;
     public bool Frozen, Stunned, Broken;
+    /// <summary>Tek seferlik yetenek kullanıldı mı (ör. Kral'ın defteri okuması). Plan paylaşılan nesne olduğu için durum düşmanda tutulur.</summary>
+    public bool Rallied;
     public float BreakAge;
     public string Effects => (Stunned && !Broken?"SERSEM  ":"")+
         (Frozen?"BUZ  ":"")+(Burn>0?$"KOR {Burn}  ":"")+

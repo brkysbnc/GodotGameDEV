@@ -25,8 +25,9 @@ public partial class Duel
             sprite.Visible=i<b.Foes.Length;
             if(!sprite.Visible) continue;
             bool caster=b.Foes[i].Caster, creature=b.Foes[i].Look!=Creature.Undead;
-            sprite.PixelSize=creature?.062f:caster?(b.Group?.044f:.052f):b.Boss?.031f:.025f;
-            sprite.Offset=creature?new(0,26):caster?new(0,27):new(-38,52);
+            bool king=b.Foes[i].Look==Creature.King;
+            sprite.PixelSize=king?.055f:creature?.062f:caster?(b.Group?.044f:.052f):b.Boss?.031f:.025f;
+            sprite.Offset=king?new(0,49):creature?new(0,26):caster?new(0,27):new(-38,52);
         }
         yard.FocusFoe(b.TargetIndex);
     }
@@ -94,6 +95,7 @@ public partial class Duel
             else if(mage)
                 DrawTextureRectRegion(companion[0],dst,new Rect2(105,111,39,38),new Color(2,2,2));
             else if(who==Fighter.Hunter) HunterPortrait(dst);
+            else if(who==Fighter.Warrior) WarriorPortrait(dst);
             else if(b.Foes[b.FoeIndex(slot)].Look is var look && look!=Creature.Undead)
                 DrawTextureRectRegion(creatures[look][0],dst,CreatureFaces[look],Colors.White);
             else if(b.Foes[b.FoeIndex(slot)].Caster)
@@ -119,7 +121,7 @@ public partial class Duel
             var e=b.Foes[i];
             if(e.Hp==0) continue;
             var p=yard.Camera.UnprojectPosition(yard.Rivals[i].Position);
-            var c=new Vector2(Math.Clamp(p.X,74,1206),Math.Max(191,p.Y-(e.Caster?264:228)));
+            var c=new Vector2(Math.Clamp(p.X,74,1206),Math.Max(191,p.Y-(e.Look==Creature.King?296:e.Caster?264:228)));
             bool marked=i==b.TargetIndex;
             if(b.Phase==Phase.Strike && !marked && b.Time>=.52f && b.Time<1 && e.LastDamage>0)
                 Text("-"+e.LastDamage,p.X,p.Y-170-(b.Time-.52f)*80,29,Gold);

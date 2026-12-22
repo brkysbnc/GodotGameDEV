@@ -30,6 +30,13 @@ public static class AttackPatterns
         new Swing[] { new(.51f,.43f,12), new(.28f,.02f,8), new(.34f,.25f,11) },
         new Swing[] { new(.44f,.06f,9,true), new(.30f,.03f,8), new(.33f,.37f,13) }
     };
+    /// <summary>Kral'ın hüküm serileri: uzun aldatmalı, son vuruşu ağır.</summary>
+    public static readonly Swing[][] Verdict =
+    {
+        new Swing[] { new(.42f,.10f,10), new(.30f,.05f,10,true), new(.36f,.30f,22) },
+        new Swing[] { new(.50f,.45f,30,true) },
+        new Swing[] { new(.38f,.06f,8), new(.27f,0,8), new(.27f,.03f,8), new(.29f,0,8), new(.40f,.35f,18,true) }
+    };
     public static readonly Swing[][] Spells =
     {
         new Swing[] { new(.48f,.08f,25) },
@@ -93,4 +100,32 @@ public sealed class WardenPlan : IAttackPlan
     public Swing[] Next(AttackContext c) => Enraged(c.Self)
         ? AttackPatterns.Ember[(c.Round - 1) % AttackPatterns.Ember.Length]
         : AttackPatterns.Melee[Cycle[c.Round % Cycle.Length]];
+}
+
+/// <summary>
+/// Kral (son boss). Canı yarıya inene kadar yakın dövüş döngüsü izler. Yarıya inince ölüler defterini okur:
+/// bir kez kendini iyileştirir ve hüküm serilerine geçer.
+/// </summary>
+public sealed class KingPlan : IAttackPlan
+{
+    public const int Ledger = 80;
+    static readonly int[] Cycle = { 0, 2, 1, 4 };
+
+    /// <summary>Kral canı yarıya veya altına indiyse hüküm aşamasındadır.</summary>
+    public static bool Enraged(Opponent self) => self.Hp <= self.MaxHp / 2;
+
+    /// <summary>Hüküm aşamasında Verdict serilerinden, değilse sabit döngüden seri seçer.</summary>
+    public Swing[] Next(AttackContext c) => Enraged(c.Self)
+        ? AttackPatterns.Verdict[(c.Round - 1) % AttackPatterns.Verdict.Length]
+        : AttackPatterns.Melee[Cycle[c.Round % Cycle.Length]];
+
+    /// <summary>Canı ilk kez yarıya inince defteri okur ve kendini bir kez iyileştirir.</summary>
+    public (Opponent Target, int Amount) Support(AttackContext c)
+    {
+        if (c.Self.Rallied || !Enraged(c.Self)) return (null, 0);
+        c.Self.Rallied = true;
+        int amount = Math.Min(Ledger, c.Self.MaxHp - c.Self.Hp);
+        c.Self.Hp += amount;
+        return (c.Self, amount);
+    }
 }

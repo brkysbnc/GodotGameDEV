@@ -20,6 +20,22 @@ Düşman canının altındaki mavi çubuk duruşu gösterir. Kusursuz ağır sal
 - **Zehir** Baldıran Asası ile kusursuz Zehir Mührü, üç düşman hamlesi boyunca hedefin azami canının %5'i kadar hasar verir.
 - **Sersemleme** Gece Yarığı, hayatta kalan düşmanlara bir hamle kaybettirir.
 
+## v0.8 • Kral'ın Yolu ve Kaelen
+
+Sylvaine katıldıktan sonra haritada **TAB** ile Kral'ın Yolu sayfasına geç. Yol ayrımında iki yol var:
+
+- **Yan yol** baştan açık: **Zindan Yolu** (zindancı, uçan göz, goblin) ve **Kara Zindan** (kalkan, kâhin, uçan göz). Kara Zindan'ı ilk kez geçince Kral'ın sürgün muhafız komutanı **Kaelen** ekibe katılır.
+- **Ana yol** Kaelen katılınca açılır: **Saray Kapısı** (iki muhafız ve kâhin) ve **Taht Salonu** (Kral ve muhafızı).
+
+Kaelen partinin en hızlısıdır (taban hız 18).
+
+- **Şimşek Kesiği** için Space'i tut ve çabuk bırak (0,8 sn).
+- **Üçlü Kesik** için 2'ye bas ve üç kez zamanında Space'e bas. Seri bitince 20 öfke kazanır.
+- **Rüzgâr Kesiği** öfke 100 iken 3. Bütün düşmanlara iner.
+- **Karşı vuruş**: Kaelen'in savuşturma sonrası karşı vuruşu %50 daha sert iner.
+
+**Kral** canı yarıya inene kadar sabit bir döngüyle saldırır. Yarıya inince ölüler defterini okur, bir kez 80 can kazanır ve uzun aldatmalı **hüküm** serilerine geçer. Kral yenilince hikâye biter. Karakter ekranında **Tab** dört üye arasında geçer.
+
 ## v0.7 • Sisli Orman ve Sylvaine
 
 Isolde katıldıktan sonra haritada **TAB** ile Sisli Orman sayfasına geç. Bölgeler sırayla açılır: **Goblin Patikası** (iki goblin), **Mantar Korusu** (goblin ve şifacı mantar) ve **Avcı Kapanı** (goblin, uçan göz ve mantar). Mantar, canı %60'ın altına inen arkadaşını sırası gelince 30 can iyileştirir. Avcı Kapanı'nı ilk kez geçince avcı **Sylvaine** ekibe katılır. Bütün bölgeler tekrar oynanabilir.
@@ -83,6 +99,8 @@ Zaferden ve stat onayından sonra oyun otomatik kaydeder. Yenilgide ilerlemen ko
 - LuizMelo • [Evil Wizard 3](https://luizmelo.itch.io/evil-wizard-3) ve [Evil Wizard 2](https://luizmelo.itch.io/evil-wizard-2) · Mühürdar ve Isolde animasyonları, CC0. Lisanslar art/warden ve art/ally klasörlerinde.
 
 - LuizMelo • [Huntress](https://luizmelo.itch.io/huntress) · Sylvaine'in animasyonları, CC0, art/hunter/License.txt
+- LuizMelo • [Fantasy Warrior](https://luizmelo.itch.io/fantasy-warrior) · Kaelen'in animasyonları, CC0, art/warrior/License.txt
+- LuizMelo • [Medieval King Pack 2](https://luizmelo.itch.io/medieval-king-pack-2) · Kral'ın animasyonları, CC0, art/king/License.txt
 - LuizMelo • [Monsters Creatures Fantasy](https://luizmelo.itch.io/monsters-creatures-fantasy) · goblin, mantar ve uçan göz, CC0, art/creatures/License.txt
 
 - [Quaternius — Medieval Village MegaKit Standard](https://quaternius.itch.io/medieval-village-megakit) · CC0, art/village/License_Standard.txt

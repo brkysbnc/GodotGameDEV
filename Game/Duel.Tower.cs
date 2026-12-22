@@ -101,7 +101,7 @@ public partial class Duel
         mage.Modulate=captive?new Color(.75f,1.1f,1.8f):new Color(1.65f,1.55f,1.95f);
     }
 
-    /// <summary>Parti (iki veya üç kişi) için can ve öfke çubuklarını çizer.</summary>
+    /// <summary>Parti (iki, üç veya dört kişi) için can ve öfke çubuklarını çizer.</summary>
     void PartyHud()
     {
         void Row(int y,Fighter member,string name,int hp,int max,int rage,Color color)
@@ -122,6 +122,8 @@ public partial class Duel
         Row(111,Fighter.Mage,"ISOLDE",b.MageHp,b.MageMaxHp,b.MageRage,Violet);
         if(b.Member(Fighter.Hunter) is Ally hunter)
             Row(187,Fighter.Hunter,"SYLVAINE",hunter.Hp,hunter.MaxHp,hunter.Rage,Leaf);
+        if(b.Member(Fighter.Warrior) is Ally blade)
+            Row(b.Member(Fighter.Hunter)!=null?263:187,Fighter.Warrior,"KAELEN",blade.Hp,blade.MaxHp,blade.Rage,Crimson);
         if(!b.Group) Text($"SV. {b.Hero.Level}   {b.Hero.Xp}/{b.Hero.NextXp} XP",1058,b.Boss?188:165,16,Paper);
     }
 
